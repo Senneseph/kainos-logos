@@ -1,0 +1,1 @@
+0 7 * * * /home/jsmille/Projects/kainos-logos/scripts/rh/daily_report.sh >> /home/jsmille/Projects/kainos-logos/scripts/rh/cron.log 2>&1
