@@ -206,6 +206,8 @@ def test_selected_all_phase_and_errors():
         "e6.7",
         "e6.8",
         "e6.9",
+        "e7.module",
+        "e7.pazaak",
     ]
     assert [e.name for e in selected(phase=0)] == ["dummy"]
     assert [e.name for e in selected(phase=1)] == [
