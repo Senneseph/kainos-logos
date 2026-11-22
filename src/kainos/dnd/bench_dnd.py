@@ -430,34 +430,22 @@ class E7_DndExperiment:
         _, passed = run_checks()
         commit = os.environ.get("KAINOS_GIT_COMMIT", "unknown")
         ev = {
-            "check": [
+            "checks": [
                 {"n": n, "ok": ok, "label": label} for n, ok, label in _RESULTS
             ],
-            "config": {"commit": commit},
+            "note": ("ADR-0022/0023: the module is the table (DM/NPC/scene/"
+                     "music), OGC pack + pinned SRD 5.2.1 rulebook with "
+                     "span citations, host and LLM trigger/narrate only"),
+            "commit": commit,
             "passed": passed == 15,
-            "value": float(passed),
         }
         out = default_results_dir()
         out.mkdir(parents=True, exist_ok=True)
-        blob = json.dumps(ev, sort_keys=True)
-        (out / "e7.dnd.json").write_text(json.dumps(ev, indent=1, sort_keys=True))
-        (out / "e7.dnd.evidence.json").write_text(
-            json.dumps({"sha256": hashlib.sha256(blob.encode()).hexdigest(),
-                        "config": ev["config"]}, indent=1))
-        lines = [
-            "# e7.dnd — D&D table module (ADR-0020/0021 extended)",
-            "",
-            f"commit: {commit}",
-            f"passed: **{passed}/14**",
-            "",
-        ]
-        for n, ok, label in _RESULTS:
-            lines.append(f"- [{'x' if ok else ' '}] **{n:2d}** {label}")
-        (out / "e7.dnd.md").write_text("\n".join(lines) + "\n")
         evidence = out / "e7.dnd.evidence.json"
+        evidence.write_text(json.dumps(ev, indent=1, sort_keys=True) + "\n")
         return Result(
             name=self.name,
-            passed=passed == 14,
+            passed=passed == 15,
             value=float(passed),
             evidence=[evidence],
         )
