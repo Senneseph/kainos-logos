@@ -667,3 +667,82 @@ remains local + gitignored).
 
 Append-only: new decisions get the next number; a superseded ADR stays, marked
 superseded, with a pointer to its replacement (as ADR-0001/0009 demonstrate).
+
+## ADR-0022: The D&D table as a module (the DM/NPC/scene/music surface; OGC rulebook pack; the LLM as prose boundary)
+
+**Date:** 2026-11-22 · **Status:** accepted · **Track:** MODULES (M3)
+
+**Context.** The owner's instruction: *"keep building this out until it is solid …
+move on to a fully-fledged D&D module. kainos-logos should get all rules for all
+editions (see 5e.tools for a good start or example of organized stuff) and then
+make it so you can just load a module and have it be the DM, NPC, make music,
+write scene descriptions, etc … Just focus on API input / output."* The
+platform (ADR-0020) and the session pattern (ADR-0021, Pazaak) are done; this
+is their first **fully-fledged table**: a module that IS the DM.
+
+**Decisions.**
+
+1. **The module is the table; the host and the LLM only trigger and narrate.**
+   A Campaign (content-addressed by name+edition+seed, like the Pazaak
+   session) holds ALL working state privately in the module: the campaign-local
+   seeded RNG, the party, the spawned NPCs, the live encounter (initiative,
+   HP, turns, round, log). The host (the Space, and the HTTP API host in
+   `serve.py`) only triggers declared capabilities; the LLM boundary
+   (`llm.py`) reads PUBLIC surface cards (scene card, NPC sheet, music card,
+   DM brief) and writes prose — no state, no rolls, no HP. When no local model
+   is reachable, a deterministic template renders the same cards, so the
+   table **always runs, offline, local-first** (the owner's 8GB-laptop
+   envelope; no cloud call is ever made).
+2. **The rulebook is a pinned OGC pack, cited on every fact.** The live 5e
+   data is the **open5e OGC pack** (`data/dnd/open5e/`): a pinned,
+   hash-manifested snapshot of the open5e API (SRD 5.1 OGC + OGL
+   third-party supplements; 6,546 items; per-file sha256 in `manifest.json`;
+   license notices + document table in `LICENSES.md`). Lookups carry
+   `document__title` into every rendered card. The pack is verified at bench
+   time (e7.dnd check 2) — the same discipline as the legal-doom pin.
+3. **All editions: the rule map is declared knowledge; the pack is 5e-
+   format data — and the module says so honestly.** `editions.py` carries the
+   structured core-mechanics card for **nine editions** (OD&D, B/X, AD&D 1e,
+   AD&D 2e, 3e, 3.5, 4e, Essentials, 5e): resolution formula, ability model,
+   combat model, progression, signature mechanic, and a provenance line each.
+   The nine cards are filed to the module board as ESTABLISHED knowledge at
+   install. Scope is declared, not pretended: only `dnd-5e` has pack stat
+   blocks (`playable_data_available`); 3e/3.5's OGC stat blocks are a
+   separate unpinned follow-on pack, and the pre-3e digests are mechanics
+   summaries (the products' text is not OGC).
+4. **Combat runs SRD 5.1 deterministically, and violations are named.**
+   Initiative d20+DEX (desc, tie: dex → pc → name); attack d20+bonus vs AC
+   (nat 20 hits and crits with doubled dice; nat 1 misses); rounds advance on
+   initiative wrap with dead actors skipped; victory when every foe is down,
+   defeat when every PC is down; terminal encounters refuse further action by
+   name. Off-turn acts, unknown combatants, empty encounters, and bad input
+   are first-class `CapabilityGap`s (the engine raises `TableRule`, the
+   surface translates — the world never crashes). Monsters whose OGC stat
+   block lacks parsed actions get a DERIVED basic attack, flagged `derived`
+   on the card — never passed off as pack data.
+5. **Scenes and music are module-generated and deterministic.** Scene cards
+   (location/time/weather/mood/seeded features + prose template) and music
+   cards (mood → mode + diatonic progression + seeded root; a real 16-bit
+   WAV synthesized in-process with the stdlib, `Riff/WAVE`) are capability
+   outputs; the LLM boundary re-renders their prose when a model is up. Both
+   are seeded from the campaign RNG, so a twin run reproduces them exactly.
+6. **API-first by owner decision; the UI is deferred to the owner.**
+   `python -m kainos.dnd.serve --port 8788` is the product surface: JSON in /
+   JSON out, 15 endpoints (see `docs/dnd-api.md`). The host process holds one
+   DndModule on its private board and carries ZERO table logic. The Pazaak
+   lesson holds: the manifest's capabilities are the API.
+7. **Close promotes, the world dies.** `close_campaign` files the campaign
+   record (outcome, party, npc census, ops) as ESTABLISHED + provenanced on
+   the module board and drops the working world — P12 persistence, identical
+   to Pazaak's close-session.
+
+**Consequences.** (a) The module platform now carries a real game AND a real
+rules corpus with citation; (b) the LLM's role is pinned by architecture —
+it can be swapped (any Ollama-compatible model) or removed without touching a
+number; (c) "load a module and have it be the DM" is a POST /campaigns away;
+(d) the OGC data lives in-repo (15 MB, hash-pinned) so clone-and-play works;
+(e) all-editions depth is a data question with a named next pack (3.5 SRD
+OGC), not an architecture question.
+- **Gates:** `tests/test_module_dnd.py` (16 pins), bench **e7.dnd 14/14 CLEAN**
+  (registered — registry now 56 experiments; gate contract test updated),
+  ruff + mypy clean on the package. Evidence commit follows in results/.

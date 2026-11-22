@@ -206,6 +206,7 @@ def test_selected_all_phase_and_errors():
         "e6.7",
         "e6.8",
         "e6.9",
+        "e7.dnd",
         "e7.module",
         "e7.pazaak",
     ]
@@ -341,7 +342,7 @@ def test_module_main_name_and_all(tmp_path, capsys, monkeypatch):
     # must fail the run (gate contract), so --all exits 1.
     assert main(["--all", "--results-dir", str(tmp_path)]) == 1
     out = capsys.readouterr().out
-    assert "running 55 experiment(s)" in out
+    assert "running 56 experiment(s)" in out
     assert "PASS  e1.1: 1.0" in out
     assert "PASS  e1.2" in out
     assert "PASS  e1.3" in out
@@ -456,6 +457,9 @@ def test_module_main_name_and_all(tmp_path, capsys, monkeypatch):
     assert (
         "PASS  e6.36" in out
     )  # COURSE E band 2 of 2 (FUNDAMENTALS forward fan): the seed census (the seeded line's own residue story in the page's wordings — the pisano count with the class-three-mod-five shadow, the parity rotation, the law of my sums dividing; the off-line seed's value story with the lucas shadow and the one-over-eighty-nine declared never filed; the strict two-part filing, D-e6s(a) form; the line-end marker census 15/2/24 of 41 -> 16/2/24 of 42; the condition marker census 6/1/7 conserved; NO bare island theorem ids; the store-global event-id dedupe: 1921 + 3 facts + 42 events = 1966)
+    assert (
+        "PASS  e7.dnd" in out
+    )  # MODULES-TRACK (ADR-0022): the D&D table module — campaigns are content-addressed deterministic worlds (private RNG/party/NPCs/encounter); the 9-edition rule map + hash-pinned open5e OGC pack are declared knowledge; the host only triggers, combat runs per SRD 5.1 with named rule gaps, scenes/music are deterministic, close promotes the record, twin runs match op-for-op (14/14 checks)
     assert (
         "PASS  e7.module" in out
     )  # MODULES-TRACK (ADR-0020): module platform foundation — manifest + private board + consented Space; structural isolation, capability scope, untrusted caps, contradiction preserved un-averaged, reversible rollback, twin-run byte-identical (14/14 checks)

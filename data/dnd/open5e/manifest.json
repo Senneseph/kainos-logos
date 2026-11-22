@@ -1,0 +1,74 @@
+{
+ "name": "open5e v1 corpus (D&D 5e open game content)",
+ "fetched_at": "2026-11-22",
+ "api_base": "https://api.open5e.com/v1/",
+ "note": "Pinned snapshot of the open5e API v1: 5e Core Rules (System Reference Document 5.1, Open Game Content) plus OGL third-party supplements. Every gameplay fact the D&D module uses comes from this pack, cited to its item name + item id (the module is the deterministic state; the pack is its rulebook).",
+ "files": {
+  "armor.json": {
+   "bytes": 11370,
+   "sha256": "102c820d1866548d9ec0f59bb17425bb66bd5f0f0f40f58c0cb990827904207f",
+   "count": 23
+  },
+  "backgrounds.json": {
+   "bytes": 184027,
+   "sha256": "9ba17491a1bd0f91e57b72a9476e89a31c84446aa96c4dd461f8cd9509777910",
+   "count": 42
+  },
+  "classes.json": {
+   "bytes": 578391,
+   "sha256": "ea5bd9b0d33a829372ffebfa1ab34fd52fe541b5bfaec7d625de1dca012f3c95",
+   "count": 12
+  },
+  "conditions.json": {
+   "bytes": 8284,
+   "sha256": "71c2a74c12a8987f196d42d3d2a82919447256ddc49858e062dd52c1ee0f03ef",
+   "count": 15
+  },
+  "documents.json": {
+   "bytes": 9276,
+   "sha256": "338d38eb6cac42b56531336a8d3972dafe17d16a7be9883a877a785bb5db9c54",
+   "count": 17
+  },
+  "feats.json": {
+   "bytes": 49733,
+   "sha256": "5911e30ec6e7456f37e104690d379588c50189487dc0a23521301f89ef745c06",
+   "count": 74
+  },
+  "magicitems.json": {
+   "bytes": 1789689,
+   "sha256": "cc0bcd562ebb860cda3ac12fa2b2b17398d25960e2ff0a7443a1eb4164bd82c3",
+   "count": 1618
+  },
+  "monsters.json": {
+   "bytes": 9720331,
+   "sha256": "5bd61e9d67a2d5b1c4315244f651b5b1ef5942ffd3d90251440ef1faa8e245e7",
+   "count": 3207
+  },
+  "planes.json": {
+   "bytes": 10587,
+   "sha256": "f70467bfcb978e75439ccd06e619107c86af11fdf7a0ff368dfe07022bcb23ed",
+   "count": 8
+  },
+  "races.json": {
+   "bytes": 90199,
+   "sha256": "0e594d80388e01adbdfa3b0bb579056a3165d89dd6dff177c778501148137387",
+   "count": 20
+  },
+  "spelllist.json": {
+   "bytes": 22585,
+   "sha256": "91f3a8aaa51ef572beb4b2b6750cd297525840a7c9403efd8d23828c8fd28bab",
+   "count": 7
+  },
+  "spells.json": {
+   "bytes": 2178672,
+   "sha256": "0819cb03e039094ffb24befdc0a2f46d63856489eef0cbe410c8008de562d1e2",
+   "count": 1435
+  },
+  "weapons.json": {
+   "bytes": 26949,
+   "sha256": "4fc632bbc716122dd8c1c56701798c9249ddcd34eac472471b294b6ba21200b5",
+   "count": 68
+  }
+ },
+ "total_items": 6546
+}

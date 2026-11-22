@@ -1,0 +1,229 @@
+"""The D&D table's HTTP API (API-first by owner decision; the UI is later).
+
+Run:  PYTHONPATH=src python -m kainos.dnd.serve --port 8788
+
+The host holds ONE DndModule on its private board and does EXACTLY what the
+platform contract says a host does: trigger declared capabilities
+(``module.provide``). It carries no game logic. The LLM boundary (llm.py)
+is invoked only for PROSE (scene, music direction, DM voice) — it reads
+public cards and writes no state. Everything numeric is the module.
+
+Routing is pure (``Host.route_get`` / ``Host.route_post``) and unit-tested;
+the HTTP handlers are a thin shell around them, so a 404-shaped route bug
+cannot hide behind a socket.
+
+Endpoints: see docs/dnd-api.md (all JSON in / JSON out).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote, urlparse
+
+from kainos.module.base import CapabilityGap
+
+from . import llm as LLM
+from .data import DATA
+from .editions import EDITION_ORDER, editions_map, playable_data_available
+from .module import DndModule
+
+
+class ApiError(Exception):
+    """A named, typed API failure (maps to a JSON error response)."""
+
+    def __init__(self, code: int, msg: str) -> None:
+        super().__init__(msg)
+        self.code = code
+        self.msg = msg
+
+
+class Host:
+    """One table: one module on one private board. Host triggers only.
+
+    ``route_get`` / ``route_post`` are the API — pure path+body -> dict.
+    """
+
+    def __init__(self) -> None:
+        self.module = DndModule()
+        from kainos.module.space import Space
+
+        self.space = Space()
+        self.space.install(self.module)
+        self.board = self.space._seats["dnd"].board  # host's own table board
+        self._lock = threading.Lock()  # sequential op order = determinism
+
+    @staticmethod
+    def _cid_of(path: str, verb: str, need: int) -> str:
+        parts = path.strip("/").split("/")
+        if parts[0] != "campaigns" or len(parts) < need:
+            raise ApiError(404, f"no {verb} {path}")
+        return parts[1]
+
+    def _trigger(self, capability: str, payload: dict) -> dict:
+        with self._lock:
+            try:
+                produced = self.module.provide(
+                    capability, dict(payload), self.board)
+            except CapabilityGap as e:
+                raise ApiError(400, str(e) or "capability gap")
+            except Exception as e:  # noqa: BLE001 - host boundary: loud 400
+                raise ApiError(400, f"{type(e).__name__}: {e}")
+            return produced[-1].context.data
+
+    # ─ the API (pure; unit-tested in tests/test_module_dnd.py) ────────────
+
+    def route_get(self, path: str) -> dict:
+        if path == "/health":
+            return {"ok": True, "module": "dnd", "data": DATA.inventory(),
+                    "llm": LLM.probe()}
+        if path == "/editions":
+            return {"editions": {k: {**editions_map()[k],
+                                     "pack_data": playable_data_available(k)}
+                                 for k in EDITION_ORDER}}
+        parts = path.strip("/").split("/")
+        if parts[0] == "campaigns" and len(parts) >= 2:
+            cid = parts[1]
+            if len(parts) == 2:
+                return self._trigger("dm_brief", {"campaign": cid})
+            if len(parts) == 4 and parts[2] == "npcs":
+                return self._trigger("npc_sheet",
+                                     {"campaign": cid, "npc": unquote(parts[3])})
+        raise ApiError(404, f"no GET {path}")
+
+    def route_post(self, path: str, body: dict) -> dict:
+        if not isinstance(body, dict):
+            raise ApiError(400, "body must be a JSON object")
+        if path == "/campaigns":
+            spec = {"name": body.get("name"), "edition": body.get("edition"),
+                    "seed": body.get("seed", 1), "pcs": body.get("pcs") or []}
+            return self._trigger("open_campaign", {"campaign": spec})
+        parts = path.strip("/").split("/")
+        if parts[0] != "campaigns" or len(parts) < 3:
+            raise ApiError(404, f"no POST {path}")
+        cid = parts[1]
+        leaf = parts[2] if len(parts) > 2 else ""
+        ask = self._trigger
+        if leaf == "pcs" and len(parts) == 3:
+            return ask("add_pc", {"campaign": cid, "pc": body})
+        if leaf == "npcs" and len(parts) == 3:
+            return {"npcs": [
+                ask("spawn_npc", {"campaign": cid, "cr": body.get("cr"),
+                                  "kind": body.get("kind"),
+                                  "name": None if i else body.get("name")})
+                for i in range(int(body.get("count") or 1))]}
+        if leaf == "encounter" and len(parts) == 3:
+            return ask("declare_encounter", {"campaign": cid, **body})
+        if leaf == "attack" and len(parts) == 3:
+            return ask("attack", {"campaign": cid, **body})
+        if leaf == "end-turn" and len(parts) == 3:
+            return ask("end_turn", {"campaign": cid, **body})
+        if leaf == "dice" and len(parts) == 3:
+            return ask("roll_dice", {"campaign": cid,
+                                     "expr": body.get("expr", "1d20"),
+                                     "adv": body.get("adv")})
+        if leaf == "scene" and len(parts) == 3:
+            card = ask("scene", {"campaign": cid,
+                                 "location": body.get("location"),
+                                 "time": body.get("time"),
+                                 "weather": body.get("weather"),
+                                 "mood": body.get("mood"),
+                                 "features": body.get("features")})
+            prose = LLM.scene_prose(card, use_llm=body.get("llm", True))
+            return {**card, "prose": prose["prose"],
+                    "prose_source": prose["source"]}
+        if leaf == "music" and len(parts) == 3:
+            card = ask("music", {"campaign": cid,
+                                 "mood": body.get("mood", "tension"),
+                                 "bars": body.get("bars", 2),
+                                 "bpm": body.get("bpm", 92),
+                                 "want_wav": body.get("wav", False)})
+            direction = LLM.music_direction(card,
+                                            use_llm=body.get("llm", True))
+            return {**card, **direction, "prose_source": direction["source"]}
+        if leaf == "dm-voice" and len(parts) == 3:
+            brief = ask("dm_brief", {"campaign": cid})
+            out = LLM.dm_voice(brief, use_llm=body.get("llm", True))
+            return {**out, "brief": brief, "llm_available": LLM.probe()["up"]}
+        if leaf == "close" and len(parts) == 3:
+            return ask("close_campaign", {"campaign": cid})
+        raise ApiError(404, f"no POST {path}")
+
+
+# module-level convenience for tests and the docs
+def new_host() -> Host:
+    return Host()
+
+
+class Handler(BaseHTTPRequestHandler):
+    """The thin shell: parse -> route -> JSON. Nothing else."""
+
+    server_version = "kainos-table/0.1"
+    host: Host  # set in main()
+
+    def log_message(self, *a: object) -> None:  # quiet
+        pass
+
+    def _send(self, code: int, obj: dict) -> None:
+        body = json.dumps(obj, indent=1).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _body(self) -> dict:
+        n = int(self.headers.get("Content-Length") or 0)
+        if not n:
+            return {}
+        try:
+            return json.loads(self.rfile.read(n).decode("utf-8"))
+        except ValueError:
+            raise ApiError(400, "body is not JSON")
+
+    def _safe(self, fn) -> None:
+        try:
+            self._send(200, fn())
+        except ApiError as e:
+            self._send(e.code, {"error": e.msg})
+        except Exception as e:  # noqa: BLE001 - API boundary: loud + typed 500
+            self._send(500, {"error": f"{type(e).__name__}: {e}"})
+
+    def do_OPTIONS(self) -> None:
+        self._send(200, {"ok": True})
+
+    def do_GET(self) -> None:
+        path = urlparse(self.path).path.rstrip("/")
+        self._safe(lambda: Handler.host.route_get(path))
+
+    def do_POST(self) -> None:
+        path = urlparse(self.path).path.rstrip("/")
+
+        def run() -> dict:
+            return Handler.host.route_post(path, self._body())
+
+        self._safe(run)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="the D&D table API")
+    ap.add_argument("--port", type=int, default=8788)
+    ap.add_argument("--host", default="127.0.0.1")
+    args = ap.parse_args(argv)
+    Handler.host = Host()
+    srv = ThreadingHTTPServer((args.host, args.port), Handler)
+    print(f"the table is up: http://{args.host}:{args.port}   (llm: {LLM.probe()})",
+          flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\nthe table folds.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
