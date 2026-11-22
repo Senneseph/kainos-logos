@@ -220,7 +220,7 @@ def test_module_main_name_and_all(tmp_path, capsys, monkeypatch):
     # must fail the run (gate contract), so --all exits 1.
     assert main(["--all", "--results-dir", str(tmp_path)]) == 1
     out = capsys.readouterr().out
-    assert "running 53 experiment(s)" in out
+    assert "running 54 experiment(s)" in out
     assert "PASS  e1.1: 1.0" in out
     assert "PASS  e1.2" in out
     assert "PASS  e1.3" in out
@@ -271,6 +271,7 @@ def test_module_main_name_and_all(tmp_path, capsys, monkeypatch):
     assert "PASS  e6.27" in out  # COURSE A band 2 of 2 (FUNDAMENTALS forward fan): the prime proportion (two distinct primes share no part above one — the pair is its own reduced proportion, the fingerprint: 253 pairs, 253 proportions, no collisions; the six drilled chains in both languages, the seven-step ceiling with its four tied pairs; the never-reduced and colliding-fingerprint walls; the strict two-part filing; D-e6u(b) off-script three to five; the line-end marker census 17/2/24 of 43 -> 18/2/24 of 44; the condition marker census 6/1/7 conserved; NO bare island theorem ids; 2021 + 3 facts + 50 events = 2074)
     assert "PASS  e6.35" in out  # COURSE E band 1 of 2 (FUNDAMENTALS forward fan): the seeded line (the fibonacci line for pi, e, and the golden seed — the line for a seed c at seed one and c under the sum law, reading on the sum line's own skeleton; the shift seeds one and two; the cassini weight silent at the golden equation; the golden seed off the floor named by the equation x squared equals x plus one, never by a digit; the filing files the line, not the constants; the marker census 6/1/7 conserved; NO bare island theorem ids)
     assert "PASS  e6.36" in out  # COURSE E band 2 of 2 (FUNDAMENTALS forward fan): the seed census (the seeded line's own residue story in the page's wordings — the pisano count with the class-three-mod-five shadow, the parity rotation, the law of my sums dividing; the off-line seed's value story with the lucas shadow and the one-over-eighty-nine declared never filed; the strict two-part filing, D-e6s(a) form; the line-end marker census 15/2/24 of 41 -> 16/2/24 of 42; the condition marker census 6/1/7 conserved; NO bare island theorem ids; the store-global event-id dedupe: 1921 + 3 facts + 42 events = 1966)
+    assert "PASS  e7.module" in out  # MODULES-TRACK (ADR-0020): module platform foundation — manifest + private board + consented Space; structural isolation, capability scope, untrusted caps, contradiction preserved un-averaged, reversible rollback, twin-run byte-identical (14/14 checks)
     e32 = json.loads((tmp_path / "e3.2.json").read_text())
     assert e32["config"]["verdict"] in ("adopt", "reject")
     assert e32["config"]["param_budget"]["equal"] is True  # same-budget claim is structural

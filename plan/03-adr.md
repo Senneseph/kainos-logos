@@ -521,6 +521,87 @@ remains local + gitignored).
   abstraction step or the CODEX; and "one algebra" is now a testable,
   falsifiable property of the reduction, not a slogan.
 
+## ADR-0020 — module platform foundation: manifests, private boards, one Space, consent, reversible unload (owner-directed 2026-11-21)
+
+- **Context:** the public root (commit 404743f) promises "modules are
+  learned and exchanged, so no all-knowing LLM, no datacenters, no privacy
+  concerns, and it runs on modest local resources", but the research codebase
+  had no module primitive: no manifest, no registry, no board, no
+  permissioned interaction, no host UI. The owner's direction (2026-11-21):
+  build the platform foundation in Kainos-Logos FIRST, so the module system's
+  shape is understood from working code before the legal-doom integration
+  (and before any UI/host service is designed). The math track remains ON
+  HOLD (8694b1d); nothing here touches e6.x/RH paths.
+- **Decision:**
+  1. **A module = a Manifest + three verbs.** `Manifest` (contract
+     `specs/module_manifest.schema.json`, id `kainos/module/1`) declares
+     identity (module_id + version + content digest), the board namespace,
+     the advertised capabilities (each naming the EXACT relation its
+     responses may carry), the ingested document kinds + trust class, and the
+     module's own provenance (P1: a module without declared origin is a bare
+     edge). The verbs are `initialize(board)` (once, at install),
+     `provide(capability, payload, board)`, `ingest(kind, doc_id, text, board)`
+     (P10: the smallest surface; a pure consumer legitimately has none).
+  2. **Isolation is structural (D1).** Every module gets a PRIVATE
+     `InMemoryCodexStore` board; no module ever receives another board's
+     reference. The `Board` (host-side wrapper) enforces provenance on every
+     add: bare edges rejected (ADR-0008 / P1) and cross-board source URIs
+     rejected, so a misbehaving module cannot reach another board even if it
+     wants to. `Space` is the ONLY router between boards.
+  3. **Consent + capability scope (D3, P11).** Cross-board traffic is
+     `Space.ask(requester, target, capability, payload)`: the capability must
+     be advertised in the target manifest, an owner `grant(requester, target)`
+     must exist (directional, revocable, prospective), and every response
+     assertion's relation must equal the capability's declared relation
+     (out-of-scope responses are a ledgered violation + raise). Refusals are
+     first-class `CapabilityGapResult` outcomes naming the gap and the
+     nearest advertised surface — never a silent failure or a guessed result
+     (P11 / ADR-0011). `Space.ingest` likewise refuses undeclared kinds with a
+     named error, and caps `untrusted` ingest assertions to `candidate`
+     AFTER the module returns (the host enforces; the module only declares).
+  4. **Cross-module facts land as candidates with cross provenance (D4, P1).**
+     The Space re-stamps each response assertion: status capped to
+     `candidate`, `provenance.source.uri = module://{id}/{version}/{cap}`,
+     `observer=space`, with origin module/version retained in `context` and
+     the origin source/observer appended to evidence. Duration between boards
+     is established by the RECEIVING module's own rules, never by the
+     exchange itself (P12 lineage: promotion is explicit). Contradictions
+     arrive preserved, never averaged (P6): the bench proves both sides of a
+     disputed fact coexist, each traced to its producing module.
+  5. **Reversible unload (D5).** `install` is idempotent on full manifest
+     digest (same digest = no-op confirmation; different digest = named
+     reject, never a silent replace). `rollback(module)` removes the seat and
+     RETRACTS every cross-module assertion the module fed to other boards:
+     those assertions are capped to `obsolete` with `retract:rollback:{id}@seq`
+     evidence (P9: nothing deleted without a trace), the module's own store
+     and grants involving it are dropped, and other modules' own facts are
+     untouched.
+  6. **Determinism (P8, ADR-0016 discipline).** The Space keeps no wall
+     clock, no randomness; assertion ids are content-derived; the append-only
+     ledger carries the evidence chain (P9). The bench (e7.module) runs the same
+     narrative in two fresh Spaces and requires a byte-identical dump.
+  7. **The LLM stays outside the foundation (P2).** Modules and Spaces are
+     fully deterministic. The language organ attaches later AS A HOST SERVICE
+     above the Space interface (and, later, as a module itself — e.g. a
+     `legal-doom` module advertising `ask` / `ingest` / `contract-terms`
+     capabilities) — it is not a prerequisite, and it never bypasses a
+     board's provenance enforcement.
+- **Consequences:** (a) the legal-doom integration (M1) becomes a thin
+  adapter — a manifest + a wrapper over `ask()`/oracles/ingest lanes — not a
+  rewrite; (b) 20Q can be ported to a module without touching `q20/`;
+  (c) the shelf/registry (install UI, enable/disable, persistence) is a later
+  additive layer over `Space`, not a redesign; (d) `exchange/protocol.py`
+  (ADR-0007-lineage delta merge) remains the DISTRIBUTED story — the Space is
+  its local single-process cousin, reusing the same semantics (idempotence,
+  conflict preservation, candidate-landing); (e) a known, honest boundary:
+  the existing reconciler's aspect model keys term-object facts by object-id,
+  so two cross-module facts differing only in object are distinct aspects
+  (preserved and traced; automatic *surfacing* of such pairs is a follow-on,
+  not a foundation promise). Bench e7.module (14/14) + `tests/test_module_platform.py`
+  pin all of it. File map: `specs/module_manifest.schema.json`,
+  `src/kainos/module/{manifest,base,space,toys,bench}.py`.
+- **Status:** accepted.
+
 ## Log discipline
 
 Append-only: new decisions get the next number; a superseded ADR stays, marked

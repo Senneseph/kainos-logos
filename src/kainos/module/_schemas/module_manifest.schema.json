@@ -1,0 +1,122 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "kainos/module/1",
+  "title": "Kainos module manifest (kainos/module/1)",
+  "description": "The wire contract for what a module IS and may do (ADR-0020). A manifest declares the module's identity, its board namespace, its capabilities (P11: capabilities are declared, not implied), the document kinds it ingests and the trust class of each, and its own provenance. Isolation is structural (one private codex board per module, ADR-0020 D1); this document is the declaration surface the Space consults before routing anything. Item shapes are inlined (no $ref) to match the house spec style ($id 'kainos/module/1' is not a resolvable URL).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "module_id",
+    "version",
+    "title",
+    "description",
+    "board",
+    "capabilities",
+    "ingests",
+    "provenance"
+  ],
+  "properties": {
+    "schema": {
+      "description": "Contract identifier. Must match $id.",
+      "const": "kainos/module/1"
+    },
+    "module_id": {
+      "description": "Unique kebab-case identity of the module inside a Space.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,40}$"
+    },
+    "version": {
+      "description": "Module version. Together with module_id it forms the module URI (module://{module_id}/{version}); the manifest content digest is the full identity used for idempotent install.",
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "title": {
+      "description": "Human-readable name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "board": {
+      "description": "The module's private board declaration. The prefix is the informational namespace of the module's terms/relation ids; isolation itself is structural (private codex), not prefix-policed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prefix"],
+      "properties": {
+        "prefix": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,40}$"
+        }
+      }
+    },
+    "capabilities": {
+      "description": "The module's advertised, routable functions. Each capability names the relation ids its responses may carry; a response with any other relation is a host-side violation (P11 strictness, ADR-0020 D3). Names must be unique within the manifest.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "relation", "description"],
+        "properties": {
+          "name": {
+            "description": "Stable capability name requested by other modules.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,40}$"
+          },
+          "relation": {
+            "description": "The exact relation id this capability's response assertions may carry.",
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "ingests": {
+      "description": "The document kinds the module accepts. trust=untrusted means the host caps every assertion the module derives from such a document to candidate (P1, ADR-0020 D3).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "trust", "description"],
+        "properties": {
+          "kind": {
+            "description": "Stable document kind identifier.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,40}$"
+          },
+          "trust": {
+            "description": "trusted: the module may store ingest-derived assertions at declared status. untrusted: the host caps them to candidate.",
+            "enum": ["trusted", "untrusted"]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "provenance": {
+      "description": "The module's own origin (P1: provenance is mandatory — a module without declared origin is a bare edge).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["author", "license"],
+      "properties": {
+        "author": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license": {
+          "description": "SPDX identifier.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

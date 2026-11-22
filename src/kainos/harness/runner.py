@@ -59,6 +59,7 @@ from kainos.game.e52 import E5_2Experiment
 from kainos.game.e53 import E5_3Experiment
 from kainos.game.e54 import E5_4Experiment
 from kainos.game.shared_grid import E5_1Experiment
+from kainos.module.bench import E7_ModuleExperiment
 from kainos.multimodal.bench import E3_4Experiment
 from kainos.projection.bench import E3_6Experiment
 from kainos.puzzle.bench import E4_1Experiment
@@ -198,6 +199,7 @@ REGISTRY: dict[str, Experiment] = {
     "e6.27": E6_27Experiment(),
     "e6.35": E6_35Experiment(),
     "e6.36": E6_36Experiment(),
+    "e7.module": E7_ModuleExperiment(),
 }
 
 

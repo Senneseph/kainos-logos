@@ -24,3 +24,4 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "kainos.ir" = ["_schemas/*.json"]
+"kainos.module" = ["_schemas/*.json"]
