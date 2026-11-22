@@ -1,0 +1,17 @@
+{
+  "config": {
+    "commit": "08601ac",
+    "dataset_hash": null,
+    "seed": 0
+  },
+  "evidence": [
+    "results/e7.dnd.evidence.json"
+  ],
+  "hypothesis": "a module can be a fully-fledged deterministic D&D table: campaigns are content-addressed worlds whose RNG/party/NPCs/encounter live in the module's private working state; the 9-edition rule map and the hash-pinned open5e OGC pack are declared knowledge; the host only triggers declared capabilities (open/state/add_pc/spawn_npc/npc_sheet/declare_encounter/attack/end_turn/roll_dice/scene/music/dm_brief/close); combat runs per SRD 5.1 with named first-class rule gaps; scenes and synthesized music are deterministic; close promotes the established record and the world dies; a twin run reproduces the table op-for-op",
+  "metric": "passed narrative checks (of 14)",
+  "name": "e7.dnd",
+  "passed": true,
+  "skipped": false,
+  "threshold": "== 14",
+  "value": 14.0
+}
