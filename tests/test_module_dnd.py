@@ -10,6 +10,7 @@ deterministically when no model is up).
 
 from __future__ import annotations
 
+import hashlib
 import random
 import urllib.parse
 from typing import cast
@@ -366,3 +367,36 @@ def test_api_routes():
         assert e.code == 400 and "attack:" in e.msg
     assert "editions" in h.route_get("/editions")
     assert h.route_get("/health")["data"]["total_items"] == 6546
+
+
+def test_rule_lookup_is_verbatim_and_pinned():
+    """rule_lookup: the rulebook is declared knowledge — pinned spans."""
+    from kainos.dnd import rules as R
+    from kainos.dnd.serve import ApiError, new_host
+
+    text = R.srd_text()
+    assert R.pin()["sha256"] == hashlib.sha256(
+        text.encode()).hexdigest()
+    s = R.get("Making an Attack")
+    assert s is not None
+    assert text[s.start:s.end] == s.text  # verbatim slice
+    assert s.sha256 == hashlib.sha256(s.text.encode()).hexdigest()
+
+    h = new_host()
+    r = h.route_get("/rules?q=critical hits")
+    assert r["hits"] and all(
+        hit["excerpt"] in text[hit["chars"][0]:hit["chars"][1]] for hit in r["hits"])
+    assert "sha256" in r["pin"]
+    exact = h.route_get("/rules?section=Combat")
+    assert exact["hits"][0]["section"] == "Combat"
+    assert exact["hits"][0]["text"] in text
+    try:
+        h.route_get("/rules?section=NoSuchThing")
+        raise AssertionError("expected the unknown-section gap")
+    except ApiError as e:
+        assert e.code == 400 and "no section matching" in e.msg
+    try:
+        h.route_get("/rules")
+        raise AssertionError("expected a 400")
+    except ApiError as e:
+        assert e.code == 400

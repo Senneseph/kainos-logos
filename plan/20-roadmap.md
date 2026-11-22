@@ -650,3 +650,5 @@ FUNDAMENTALS/RH tracks and this destination).
 - Gate: `tests/test_module_dnd.py` (16 pins) + bench **e7.dnd 14/14** (registered — registry now 56; gate contract updated) + ruff/mypy clean on the package.
 
 **Next (queued after M3):** (1) **M1 — legal-doom as a module** (the thin adapter over `leddom`). (2) 3.5 SRD OGC pack (the next all-editions data layer; mechanics cards already declared). (3) shelf/registry over Spaces. (4) LLM host service (swap-in local model = instant narration upgrade; env: OLLAMA_HOST + DND_LLM_MODEL). (5) the owner-guided UI on top of the documented API.
+
+**DONE — M3.1: the rulebook layer (ADR-0023).** The 5e rule PROSE is now a second pinned corpus — SRD 5.2.1 (CC-BY-4.0), one 1.6MB verbatim markdown, hash-pinned, publisher attribution verbatim — split into 1,656 span-citable sections (`src/kainos/dnd/rules.py`), exposed as the declared `rule_lookup` capability (established on the module board, candidate on requester boards) and `GET /rules` in the API. Broken pin = hard install failure. Bench e7.dnd is now **15/15** (new check re-verifies every quote byte-for-byte against the pinned file).

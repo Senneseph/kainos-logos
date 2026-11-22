@@ -746,3 +746,59 @@ OGC), not an architecture question.
 - **Gates:** `tests/test_module_dnd.py` (16 pins), bench **e7.dnd 14/14 CLEAN**
   (registered — registry now 56 experiments; gate contract test updated),
   ruff + mypy clean on the package. Evidence commit follows in results/.
+
+## ADR-0023: The rulebook as a pinned, span-citable corpus (SRD 5.2.1, CC-BY-4.0) + the `rule_lookup` capability
+
+**Date:** 2026-11-22 · **Status:** accepted · **Track:** MODULES (M3)
+
+**Context.** ADR-0022 shipped the table (state, combat, scenes, music) and
+structured **gameplay data** (the open5e pack: stat blocks, spells,
+equipment). But "the module knows the rules" also means the rule PROSE —
+the actual SRD text for "Making an Attack", "Critical Hits", "Advantage/
+Disadvantage" — available to the DM surface with the same citation
+discipline as the legal-doom codex (verbatim spans, pinned sources, no
+unresolvable quotes). The open5e API v1 lists the 17 source documents but
+serves no raw text.
+
+**Decisions.**
+
+1. **A second pinned corpus, chosen for verbatim fidelity.** The rulebook
+   is the **SRD 5.2.1** (Creative Commons Attribution 4.0) from
+   `your5e/5e-srd-markdown` — a documented PDF→Markdown conversion in which
+   this file is the **untouched** variant (no conversion edits). Pinned at
+   `data/dnd/srd521/`: one 1,676,744-byte file, sha256 manifest
+   (`manifest.json`: repo + commit + file hash), the publisher's required
+   attribution statement verbatim in `LICENSE.md`. The module's
+   `initialize()` verifies the pin on every install — a broken pin
+   HARD-FAILS install (the legal-doom "pinned law" discipline, not a
+   warning).
+2. **1,656 sections, each a verbatim slice.** `rules.py` splits the file at
+   its section headers; every section carries its char span, its own
+   sha256, and a citation string (`SRD 5.2.1, "<Section>" (chars a:b of
+   <file>, file sha256 …)`). Search ranks by term coverage (title hits
+   first, document order on ties) and returns verbatim excerpts. No
+   editorial content is ever added to the pack — the module's own knowledge
+   (the engine, the edition cards, the NPC generator) stays separate from
+   the pinned text.
+3. **A declared capability: `rule_lookup` (relation `rule_cited`).**
+   Payload `{query}` or `{section}`; no campaign needed — the rulebook is
+   the module's declared knowledge, and its answers are ESTABLISHED on the
+   module board (provenances: the pin), demoted to candidate only on
+   requester boards by the Space, exactly like every other cross-module
+   fact (ADR-0020 D4). API surface: `GET /rules?q=…` /
+   `GET /rules?section=…`.
+4. **Versioning honesty.** The data pack is SRD **5.1** (OGL), the rulebook
+   is SRD **5.2.1** (CC-BY): same game, 5.2.1 carries errata + a few new
+   entries. The pack relationship is declared in both LICENSE files rather
+   than pretending one number covers both.
+
+**Consequences.** (a) "the DM can cite the rule" is now a one-call,
+verifiable fact — the LLM can quote from the pinned span, never invent a
+number; (b) the citation pipeline (pinned file → span → hash → citation
+string) is the same shape legal-doom uses for statutes, so the pattern
+transfers; (c) the bench grew to **15/15** (new check: every returned
+excerpt re-verifies byte-for-byte against the pinned file, section hashes
+check, a fresh module instance reproduces the exact citation — declared
+knowledge, not state).
+- **Gates:** `tests/test_module_dnd.py::test_rule_lookup_is_verbatim_and_
+  pinned` + bench check 15; e7.dnd evidence re-pinned after this ADR.

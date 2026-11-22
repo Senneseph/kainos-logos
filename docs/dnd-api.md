@@ -38,6 +38,8 @@ record and drops the world.
 | POST | `/campaigns/<cid>/music` | `{mood, bars?, bpm?, wav?, llm?}` | music card (+ 16-bit WAV base64 if `wav`) |
 | POST | `/campaigns/<cid>/dm-voice` | `{llm?}` | DM-voice paragraph + the brief |
 | POST | `/campaigns/<cid>/close` | — | the campaign record (outcome, census, ops) |
+| GET | `/rules?q=…[&limit=n]` | — (query string) | ranked verbatim rulebook spans (SRD 5.2.1) |
+| GET | `/rules?section=…` | — (query string) | one exact section, verbatim + span + sha256 |
 
 Errors are `400 {"error": "<named capability gap>"}` (the module's own
 first-class rule violations: unknown campaign, off-turn act, encounter over,
@@ -141,6 +143,29 @@ no hidden facts, no rules, no numbers); otherwise the deterministic
 templates write them. Every prose field carries its `prose_source`
 (`llm:<model>` or `deterministic-template`).
 
+## The rulebook (verbatim, span-cited)
+
+The module also *is the rulebook's citation layer*. Two corpora are pinned
+in-repo and hash-verified at install (a broken pin hard-fails install, the
+legal-doom discipline):
+
+| Pack | Text | License | Used for |
+|---|---|---|---|
+| `data/dnd/open5e/` | 6,546 structured items (SRD 5.1 + OGL supplements) | OGL-1.0a | stat blocks, spells, classes, equipment (cited per item) |
+| `data/dnd/srd521/` | the full SRD **5.2.1**, one 1.6 MB verbatim markdown | CC-BY-4.0 | rule *prose* (span-cited per query) |
+
+```bash
+curl -s "$B/rules?q=advantage"
+curl -s "$B/rules?section=Making an Attack"
+```
+
+Every response carries `citation` (`SRD 5.2.1, "Making an Attack" (chars
+a:b of SRD_CC_v5.2.1.untouched.md, file sha256 …)`), the section's own
+`sha256`, the file pin (`pin.sha256`, source repo + commit) — so any quote
+the table shows is checkable byte-for-byte against the pinned file. The
+required CC attribution statement lives in `data/dnd/srd521/LICENSE.md`
+(and is carried by every citation-bearing card's pin block).
+
 ## Honesty notes
 
 - Stat blocks, spells, classes, equipment come from the **pinned open5e
@@ -150,6 +175,7 @@ templates write them. Every prose field carries its `prose_source`
   attack (flagged `"derived": true`) — declared, not invented-as-pack.
 - The all-editions map (`GET /editions`) is mechanics-level for the pre-5e
   editions (their product text is not OGC); 5e is the deep, playable layer.
-  The 3.5 SRD OGC pack is the next named data layer.
+  The SRD 5.2.1 rulebook is the cited prose for the 5e table; the 3.5 SRD
+  OGC pack is the next named data layer.
 - D&D, Advanced D&D, and the d20 marks belong to their owners; this product
   is Open Game Content under the OGL/CC terms above plus an MIT engine.

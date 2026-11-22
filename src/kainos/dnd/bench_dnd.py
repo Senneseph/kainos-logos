@@ -23,6 +23,7 @@ Run:  PYTHONPATH=src python3 -m kainos.dnd.bench_dnd
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import sys
 from typing import TYPE_CHECKING, Any
@@ -113,7 +114,7 @@ def _scripted_first_hits(s: Space, drive: Drive) -> dict[str, Any]:
 
 
 def narrative() -> Space:
-    """The 14-check narrative over one Space (+ twin Space for determinism)."""
+    """The 15-check narrative over one Space (+ twin Space for determinism)."""
     s = Space()
     d = Drive(s)
 
@@ -352,6 +353,42 @@ def narrative() -> Space:
         f"campaign id ({ca}) and byte-identical table history ({len(ha)} ops)",
     )
 
+    # [15] the rulebook: rule_lookup answers from the pinned SRD 5.2.1 with
+    # verbatim spans — every returned slice re-checks against the pinned file
+    # byte-for-byte, sections carry their own sha256, and a fresh module
+    # instance reproduces the exact same citation (declared knowledge, not
+    # state; no campaign needed).
+    from kainos.dnd import rules as R
+
+    text = R.srd_text()
+    a_q = s._seats["dnd"].module.provide(
+        "rule_lookup", {"query": "critical hits"}, s._seats["dnd"].board)[0]
+    hits = a_q.context.data["hits"]
+    a_s = s._seats["dnd"].module.provide(
+        "rule_lookup", {"section": "Making an Attack"}, s._seats["dnd"].board)[0]
+    sec = a_s.context.data["hits"][0]
+    from kainos.codex.memory import InMemoryCodexStore
+    from kainos.module.base import Board
+
+    fresh = DndModule()
+    fresh_board = Board(InMemoryCodexStore(), fresh.manifest)
+    fresh.initialize(fresh_board)
+    a_f = fresh.provide(
+        "rule_lookup", {"query": "critical hits"}, fresh_board)[0]
+    _check(
+        15,
+        a_q.status is EpistemicState.established and
+        all(h["excerpt"] in text[h["chars"][0]:h["chars"][1]] for h in hits) and
+        hashlib.sha256(
+            text[sec["chars"][0]:sec["chars"][1]].encode()).hexdigest()
+        == sec["sha256"] and
+        "sha256" in a_q.context.data["pin"] and
+        a_f.context.data["hits"][0]["citation"] == hits[0]["citation"],
+        f"rule_lookup: verbatim span-cited SRD 5.2.1 (CC-BY) — {len(hits)} "
+        f"search hits, section '{sec['section']}' sha-verified, fresh-module "
+        "citation identical",
+    )
+
     return s
 
 
@@ -381,7 +418,7 @@ class E7_DndExperiment:
         "table op-for-op"
     )
     metric = "passed narrative checks (of 14)"
-    threshold = "== 14"
+    threshold = "== 15"
 
     def run(self) -> Result:
         import hashlib
@@ -397,7 +434,7 @@ class E7_DndExperiment:
                 {"n": n, "ok": ok, "label": label} for n, ok, label in _RESULTS
             ],
             "config": {"commit": commit},
-            "passed": passed == 14,
+            "passed": passed == 15,
             "value": float(passed),
         }
         out = default_results_dir()
@@ -431,11 +468,11 @@ def main() -> int:
     passed = sum(1 for _, ok, _ in _RESULTS if ok)
     for n, ok, label in _RESULTS:
         mark = "PASS" if ok else "FAIL"
-        print(f"  [{n:2d}/14] {mark} - {label}")
-    if passed != 14:
-        print(f"\ne7.dnd FAILED: {passed}/14")
+        print(f"  [{n:2d}/15] {mark} - {label}")
+    if passed != 15:
+        print(f"\ne7.dnd FAILED: {passed}/15")
         return 1
-    print("\ne7.dnd CLEAN: 14/14 (the module is the table: DM/NPC/scene/music, "
+    print("\ne7.dnd CLEAN: 15/15 (the module is the table: DM/NPC/scene/music, "
           "deterministic, host+LLM trigger and narrate only)")
     return 0
 

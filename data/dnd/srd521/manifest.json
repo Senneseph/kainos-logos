@@ -1,0 +1,17 @@
+{
+ "pin": {
+  "source_repo": "https://github.com/your5e/5e-srd-markdown",
+  "source_commit": "f1f5060fd975aa2ffc3e4b336560ded479934d80",
+  "source_file": "dnd/521/SRD_CC_v5.2.1.untouched.md",
+  "note": "the untouched (unconverted) CC-BY-4.0 SRD 5.2.1 text \u2014 verbatim, no editorial changes",
+  "fetched": "2026-11-22"
+ },
+ "file": {
+  "name": "SRD_CC_v5.2.1.untouched.md",
+  "bytes": 1676744,
+  "sha256": "ac370e134a876fb930f62a1d99e779d1a851c1623d06d8164c6a73dd862b5ae4",
+  "srd_version": "5.2.1",
+  "license": "CC-BY-4.0",
+  "publisher": "Wizards of the Coast LLC"
+ }
+}

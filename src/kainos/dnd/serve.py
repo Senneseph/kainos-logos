@@ -21,7 +21,7 @@ import json
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urlparse, urlsplit
 
 from kainos.module.base import CapabilityGap
 
@@ -62,6 +62,23 @@ class Host:
             raise ApiError(404, f"no {verb} {path}")
         return parts[1]
 
+    def route_rules(self, query: str) -> dict:
+        """GET /rules?q=...|section=... — verbatim, span-cited rulebook."""
+        from urllib.parse import parse_qs
+
+        params = parse_qs(query)
+        spec: dict = {}
+        if "section" in params:
+            spec["section"] = params["section"][0]
+        elif "q" in params:
+            spec["query"] = params["q"][0]
+            if "limit" in params:
+                spec["limit"] = int(params["limit"][0])
+        else:
+            raise ApiError(400, "rule_lookup: needs ?q=... or ?section=...")
+        data = self._trigger("rule_lookup", spec)
+        return data
+
     def _trigger(self, capability: str, payload: dict) -> dict:
         with self._lock:
             try:
@@ -75,7 +92,11 @@ class Host:
 
     # ─ the API (pure; unit-tested in tests/test_module_dnd.py) ────────────
 
-    def route_get(self, path: str) -> dict:
+    def route_get(self, raw_path: str) -> dict:
+        split = urlsplit(raw_path)
+        path = split.path.rstrip("/")
+        if path == "/rules":
+            return self.route_rules(split.query)
         if path == "/health":
             return {"ok": True, "module": "dnd", "data": DATA.inventory(),
                     "llm": LLM.probe()}
@@ -197,8 +218,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"ok": True})
 
     def do_GET(self) -> None:
-        path = urlparse(self.path).path.rstrip("/")
-        self._safe(lambda: Handler.host.route_get(path))
+        self._safe(lambda: Handler.host.route_get(self.path))
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path.rstrip("/")

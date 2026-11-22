@@ -26,6 +26,8 @@ Design points (mirroring Pazaak, then widening it into a table):
 from __future__ import annotations
 
 import base64
+import hashlib
+import json
 import random
 from typing import Any, ClassVar
 
@@ -111,6 +113,8 @@ class DndModule(Module):
                  "description": "Payload {campaign}; the full DM-facing surface: campaign, party, encounter, known-NPC count, history, and deterministic advice lines."},
                 {"name": "close_campaign", "relation": "campaign_closed",
                  "description": "Payload {campaign}; ends the campaign, records the outcome, and promotes the campaign record to the module board (established)."},
+                {"name": "rule_lookup", "relation": "rule_cited",
+                 "description": "Payload {query?, section?}; verbatim, span-cited rulebook text from the pinned SRD 5.2.1 (CC-BY-4.0) — no campaign needed; the rulebook is the module's declared knowledge (section spans carry file offsets + sha256, so every quote is checkable against the pinned file)."},
             ],
             "ingests": [],
             "provenance": {"author": "kainos", "license": "MIT"},
@@ -159,6 +163,30 @@ class DndModule(Module):
                 ),
             )
         )
+        from . import rules as R
+
+        pin = R.pin()  # a broken pin hard-fails install (loud, legal-doom style)
+        board.add(
+                Assertion(
+                    id="dnd-rules-pack",
+                    subject=TermRef(id="dnd"),
+                    relation=TermRef(id="rules_pack"),
+                    object=TermRef(id="srd-5.2.1-cc"),
+                    status=EpistemicState.established,
+                    context=Context(data={
+                        "pack": "data/dnd/srd521 (pinned, hash-manifested)",
+                        "srd_version": "5.2.1",
+                        "license": "CC-BY-4.0",
+                        "sha256": pin["sha256"],
+                        "source_commit": pin["source_commit"],
+                        "source_repo": pin["source_repo"],
+                    }),
+                    provenance=Provenance(
+                        source=Source(uri=uri + "/rules/srd521"),
+                        observer="dnd-rules",
+                    ),
+                )
+            )
 
     # ─ helpers ───────────────────────────────────────────────────────────
 
@@ -207,12 +235,60 @@ class DndModule(Module):
                              "monster": template.get("name"), "cr": str(template.get("cr"))})
         return npc
 
+    # ─ rulebook lookups (declared knowledge, not campaign state) ─────────
+
+    def _rule_lookup(self, payload: dict[str, Any],
+                     board: Board) -> list[Assertion]:
+        from . import rules as R
+        section = payload.get("section")
+        query = payload.get("query")
+        if section:
+            s = R.get(str(section))
+            if s is None:
+                raise CapabilityGap(
+                    f"rule_lookup: no section matching {str(section)!r} "
+                    f"(query with ?section=, e.g. 'Making an Attack')")
+            hits: list[dict[str, Any]] = [{
+                "section": s.title, "chars": [s.start, s.end],
+                "sha256": s.sha256, "citation": s.citation,
+                "text": s.text[:4000], "truncated": len(s.text) > 4000,
+            }]
+        elif query:
+            hits = R.search(str(query), int(payload.get("limit") or 5))
+            if not hits:
+                raise CapabilityGap(
+                    f"rule_lookup: the rulebook has nothing matching {str(query)!r}")
+        else:
+            raise CapabilityGap(
+                "rule_lookup: payload needs query or section")
+        body_id = hashlib.sha256(
+            json.dumps(hits, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+        cap = self.manifest.capability("rule_lookup")
+        rel = cap.relation if cap else "rule_cited"
+        return [Assertion(
+            id=f"dnd-rule-{body_id}",
+            subject=TermRef(id="dnd"),
+            relation=TermRef(id=rel),
+            object=TermRef(id=f"srd521:{hits[0]['section']}"),
+            status=EpistemicState.established,
+            context=Context(data={
+                "query": query, "section": section, "hits": hits,
+                "pin": R.pin(),
+            }),
+            provenance=Provenance(
+                source=Source(uri=board.uri() + f"/rules/srd521/{body_id}"),
+                observer="dnd-rules",
+            ),
+        )]
+
     # ─ the verbs (host triggers these; nothing else enters the world) ────
 
     def provide(self, capability: str, payload: dict[str, Any],
                 board: Board) -> list[Assertion]:
         if capability == "open_campaign":
             return [self._open(payload, board)]
+        if capability == "rule_lookup":
+            return self._rule_lookup(payload, board)
         camp = self._campaign(payload, capability)
         try:
             return self._verb(camp, capability, payload, board)
