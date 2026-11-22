@@ -85,7 +85,7 @@ PAZAAK_RULES: dict[str, Any] = {
     "target_default": 25,
     "bust": "score > target => score 0, PLAY barred for the rest of the game",
     "win": "at a round boundary, if any score >= target: the un-busted player with the largest score wins; ties to the earliest seat",
-    "termination": "also at a round boundary: if the deck is empty and every seat's hand and table are empty (nothing can ever be played or drawn again), the same un-busted-largest-score rule resolves the game",
+    "termination": "also at a round boundary: if every seat's hand and table are empty (play, swap and discard all need a card from a seat, so the rest of the deck is unreachable), the same un-busted-largest-score rule resolves the game",
     "close": "an unclosed game is recorded as abandoned",
 }
 
