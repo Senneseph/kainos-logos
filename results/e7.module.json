@@ -1,0 +1,17 @@
+{
+  "config": {
+    "commit": "4cdd8a3",
+    "dataset_hash": null,
+    "seed": 0
+  },
+  "evidence": [
+    "results/e7.module.evidence.json"
+  ],
+  "hypothesis": "a self-describing module (manifest + private board + three verbs) hosted in a space (consent, capability scope, ledger, reversible unload) keeps modules structurally isolated, lands cross-board facts only as consented candidates with cross-module provenance, preserves contradictions un-averaged, and runs deterministically (twin runs byte-identical) \u2014 ADR-0020 D1-D6",
+  "metric": "passed narrative checks (of 14)",
+  "name": "e7.module",
+  "passed": true,
+  "skipped": false,
+  "threshold": "== 14",
+  "value": 14.0
+}

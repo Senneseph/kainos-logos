@@ -1,0 +1,300 @@
+{
+  "checks": [
+    {
+      "label": "install x4 + idempotent reinstall (same digest is a no-op)",
+      "n": 1,
+      "passed": true
+    },
+    {
+      "label": "isolation: fresh boards are empty; no cross-read path exists",
+      "n": 2,
+      "passed": true
+    },
+    {
+      "label": "no grant -> first-class refusal naming the capability (never a guess)",
+      "n": 3,
+      "passed": true
+    },
+    {
+      "label": "unadvertised capability -> named refusal with nearest surface",
+      "n": 4,
+      "passed": true
+    },
+    {
+      "label": "granted ask -> candidate on requester board with cross-module provenance",
+      "n": 5,
+      "passed": true
+    },
+    {
+      "label": "re-ask -> idempotent (skipped, no duplicates)",
+      "n": 6,
+      "passed": true
+    },
+    {
+      "label": "untrusted statement ingest -> candidate rows with doc provenance",
+      "n": 7,
+      "passed": true
+    },
+    {
+      "label": "watcher consumes balance_of (carla net +2) as a cross-module candidate",
+      "n": 8,
+      "passed": true
+    },
+    {
+      "label": "undeclared ingest kind -> named refusal (IngestNotDeclaredError)",
+      "n": 9,
+      "passed": true
+    },
+    {
+      "label": "misbehaving module cannot establish from untrusted ingest (host caps it)",
+      "n": 10,
+      "passed": true
+    },
+    {
+      "label": "dispute: both capitals retained (no averaging/overwrite), each traced to its module; reconciler altered nothing",
+      "n": 11,
+      "passed": true
+    },
+    {
+      "label": "revoke -> future asks refused; delivered candidate remains (until rollback)",
+      "n": 12,
+      "passed": true
+    },
+    {
+      "label": "rollback: seat gone, fed facts retracted to obsolete (evidence kept), others untouched",
+      "n": 13,
+      "passed": true
+    },
+    {
+      "label": "twin run -> byte-identical dump (determinism)",
+      "n": 14,
+      "passed": true
+    }
+  ],
+  "ledger": [
+    {
+      "assertions": 3,
+      "capabilities": [
+        "answer_capital"
+      ],
+      "module_id": "geo",
+      "op": "install",
+      "seq": 1,
+      "version": "0.1.0"
+    },
+    {
+      "assertions": 0,
+      "capabilities": [
+        "provide_balance"
+      ],
+      "module_id": "ledger",
+      "op": "install",
+      "seq": 2,
+      "version": "0.1.0"
+    },
+    {
+      "assertions": 1,
+      "capabilities": [
+        "answer_capital"
+      ],
+      "module_id": "frenchie",
+      "op": "install",
+      "seq": 3,
+      "version": "0.1.0"
+    },
+    {
+      "assertions": 0,
+      "capabilities": [],
+      "module_id": "watcher",
+      "op": "install",
+      "seq": 4,
+      "version": "0.1.0"
+    },
+    {
+      "module_id": "geo",
+      "op": "install-idempotent",
+      "seq": 5
+    },
+    {
+      "capability": "answer_capital",
+      "op": "interact-reject",
+      "reason": "no-grant",
+      "requester": "ledger",
+      "seq": 6,
+      "target": "geo"
+    },
+    {
+      "capability": "answer_capital",
+      "ok": false,
+      "op": "interact-done",
+      "requester": "ledger",
+      "seq": 7,
+      "target": "geo"
+    },
+    {
+      "capability": "teleport",
+      "op": "interact-reject",
+      "reason": "capability-not-advertised",
+      "requester": "ledger",
+      "seq": 8,
+      "target": "geo"
+    },
+    {
+      "capability": "teleport",
+      "ok": false,
+      "op": "interact-done",
+      "requester": "ledger",
+      "seq": 9,
+      "target": "geo"
+    },
+    {
+      "op": "grant",
+      "requester": "ledger",
+      "seq": 10,
+      "target": "geo"
+    },
+    {
+      "capability": "answer_capital",
+      "new": 1,
+      "op": "interact",
+      "requester": "ledger",
+      "seq": 11,
+      "skipped": 0,
+      "target": "geo"
+    },
+    {
+      "assertion_id": "geo-capital-france",
+      "capability": "answer_capital",
+      "op": "interact-idempotent",
+      "requester": "ledger",
+      "seq": 12,
+      "target": "geo"
+    },
+    {
+      "capability": "answer_capital",
+      "new": 0,
+      "op": "interact",
+      "requester": "ledger",
+      "seq": 13,
+      "skipped": 1,
+      "target": "geo"
+    },
+    {
+      "assertions": 2,
+      "capped": 0,
+      "doc_id": "stmt-v001",
+      "kind": "statement",
+      "module_id": "ledger",
+      "op": "ingest",
+      "seq": 14
+    },
+    {
+      "op": "grant",
+      "requester": "watcher",
+      "seq": 15,
+      "target": "ledger"
+    },
+    {
+      "capability": "provide_balance",
+      "new": 1,
+      "op": "interact",
+      "requester": "watcher",
+      "seq": 16,
+      "skipped": 0,
+      "target": "ledger"
+    },
+    {
+      "kind": "statement",
+      "module_id": "watcher",
+      "op": "ingest-reject",
+      "reason": "kind-not-declared",
+      "seq": 17
+    },
+    {
+      "assertions": 0,
+      "capabilities": [],
+      "module_id": "lax",
+      "op": "install",
+      "seq": 18,
+      "version": "0.1.0"
+    },
+    {
+      "assertion_id": "lax-laxdoc-r0",
+      "kind": "statement",
+      "module_id": "lax",
+      "op": "ingest-cap",
+      "seq": 19
+    },
+    {
+      "assertions": 1,
+      "capped": 1,
+      "doc_id": "laxdoc",
+      "kind": "statement",
+      "module_id": "lax",
+      "op": "ingest",
+      "seq": 20
+    },
+    {
+      "op": "grant",
+      "requester": "ledger",
+      "seq": 21,
+      "target": "frenchie"
+    },
+    {
+      "capability": "answer_capital",
+      "new": 1,
+      "op": "interact",
+      "requester": "ledger",
+      "seq": 22,
+      "skipped": 0,
+      "target": "frenchie"
+    },
+    {
+      "op": "revoke",
+      "requester": "watcher",
+      "seq": 23,
+      "target": "ledger"
+    },
+    {
+      "capability": "provide_balance",
+      "op": "interact-reject",
+      "reason": "no-grant",
+      "requester": "watcher",
+      "seq": 24,
+      "target": "ledger"
+    },
+    {
+      "capability": "provide_balance",
+      "ok": false,
+      "op": "interact-done",
+      "requester": "watcher",
+      "seq": 25,
+      "target": "ledger"
+    },
+    {
+      "module_id": "geo",
+      "op": "rollback-start",
+      "seq": 26
+    },
+    {
+      "assertion_id": "geo-capital-france",
+      "into": "ledger",
+      "module_id": "geo",
+      "op": "retract",
+      "seq": 27
+    },
+    {
+      "op": "grant-void",
+      "pair": "ledger->geo",
+      "seq": 28
+    },
+    {
+      "module_id": "geo",
+      "op": "rollback-done",
+      "retracted": 1,
+      "seq": 29
+    }
+  ],
+  "note": "ADR-0020 module platform narrative; twin dump byte-identical",
+  "passed": 14
+}
