@@ -1,6 +1,82 @@
 {
- "sha256": "0e9bf15ec1745de5a7072b8d97b0cd404768eea311104bf84b29f5df1814e63a",
- "config": {
-  "commit": "08601ac"
- }
+ "checks": [
+  {
+   "label": "install: the 9 edition rule cards + the pack inventory, established on the module board",
+   "n": 1,
+   "ok": true
+  },
+  {
+   "label": "pack pin: all 13 OGC files hash-verify against the manifest (whole sha 3f901cba5a7a\u2026)",
+   "n": 2,
+   "ok": true
+  },
+  {
+   "label": "open_campaign: content-addressed id dnd-1e346603c9c2 (stable + idempotent reopen)",
+   "n": 3,
+   "ok": true
+  },
+  {
+   "label": "add_pc: class-derived abilities/hp/AC; duplicate + unknown class are named gaps",
+   "n": 4,
+   "ok": true
+  },
+  {
+   "label": "spawn_npc: pack-derived, cited (Level Up Advanced 5e Monstrous Menagerie), 'RathMorthe the Shadow Elf Warrior' vs 'GrimMir the Great Gray Owl'",
+   "n": 5,
+   "ok": true
+  },
+  {
+   "label": "npc_sheet: 'Shadow Elf Warrior' \u2014 actions, traits, abilities + OGC source cited",
+   "n": 6,
+   "ok": true
+  },
+  {
+   "label": "declare_encounter: initiative rolled & ordered ([9, 6, 6]); empty npcs is a named gap",
+   "n": 7,
+   "ok": true
+  },
+  {
+   "label": "turn gate: off-turn attack by 'Miren' refused by name (current: GrimMir the Great Gray Owl), state untouched",
+   "n": 8,
+   "ok": true
+  },
+  {
+   "label": "combat to the finish: defeat (round 4, 0/2 npc / 1/1 pc down) by the SRD rules",
+   "n": 9,
+   "ok": true
+  },
+  {
+   "label": "terminal encounter: late action is a named gap; dm_brief reports state + advice",
+   "n": 10,
+   "ok": true
+  },
+  {
+   "label": "scene: seeded features + prose (deterministic fields), bad mood is a named gap",
+   "n": 11,
+   "ok": true
+  },
+  {
+   "label": "music: 'triumph' -> mixolydian E at 92bpm; a real 460216-byte 16-bit WAV, synthesized in-process",
+   "n": 12,
+   "ok": true
+  },
+  {
+   "label": "close: established campaign_record on the module board; the working world dies; the consumer history is cross-stamped candidates",
+   "n": 13,
+   "ok": true
+  },
+  {
+   "label": "twin determinism: two fresh spaces, identical script -> identical campaign id (dnd-1e346603c9c2) and byte-identical table history (38 ops)",
+   "n": 14,
+   "ok": true
+  },
+  {
+   "label": "rule_lookup: verbatim span-cited SRD 5.2.1 (CC-BY) \u2014 5 search hits, section 'Making an Attack' sha-verified, fresh-module citation identical",
+   "n": 15,
+   "ok": true
+  }
+ ],
+ "commit": "9a37b9c",
+ "note": "ADR-0022/0023: the module is the table (DM/NPC/scene/music), OGC pack + pinned SRD 5.2.1 rulebook with span citations, host and LLM trigger/narrate only",
+ "passed": true
 }

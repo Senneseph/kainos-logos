@@ -1,6 +1,6 @@
 {
   "config": {
-    "commit": "08601ac",
+    "commit": "9a37b9c",
     "dataset_hash": null,
     "seed": 0
   },
@@ -12,6 +12,6 @@
   "name": "e7.dnd",
   "passed": true,
   "skipped": false,
-  "threshold": "== 14",
-  "value": 14.0
+  "threshold": "== 15",
+  "value": 15.0
 }
