@@ -602,6 +602,67 @@ remains local + gitignored).
   `src/kainos/module/{manifest,base,space,toys,bench}.py`.
 - **Status:** accepted.
 
+## ADR-0021 — stateful game modules: sessions are module-private working state; the host only triggers (Pazaak reference, owner-directed 2026-11-21)
+
+- **Context:** the owner's brief for the first module-system test: build Pazaak
+  as a "game" that Kainos-Logos "can direct" — the platform only TRIGGERS its
+  API, it does not "keep track of a deck" (or otherwise reason about the game)
+  in the LLM/host; the game is a deterministic, STATEFUL part of the module,
+  and the system "should be able to have as many open sessions as we want,
+  each with their own settings." ADR-0020's contract covers this shape, but
+  the SESSION semantics (where state lives, what it may expose, how it dies,
+  what persists) needed a decision and a reference implementation.
+- **Decision:**
+  1. **Working state is module-private.** A stateful module keeps its session
+     worlds (Pazaak: the deck order, every seat's hand/table/hidden, scores,
+     turn, round) in instance state keyed by session id. This state is
+     NEVER written to any board (P12 lineage: transient context stays in
+     working memory), so no host, other module, or LLM can hold or infer the
+     deck — only the module can, exactly.
+  2. **Sessions are content-addressed.** `open_session(settings)` maps
+     canonical settings -> a stable session id; re-opening identical settings
+     idempotently returns the existing session. Settings (seed, target,
+     players, names) are per-session; N sessions coexist without any
+     cross-read path (isolation is the same structural private-state
+     discipline as ADR-0020's boards, one level down).
+  3. **The host only triggers.** The exposed surface is the declared
+     capabilities (open/state/seat_view/play/swap/discard/pass/close). The
+     host never interprets game semantics; rule violations are named
+     first-class CapabilityGaps (P11) and leave state untouched.
+  4. **Sight is a declared capability, scoped by rule.** The public `state`
+     surface exposes only face-up facts + counts; `seat_view` gives one seat
+     its own legal sight (own hand/hidden/table, opponents' face-up tables
+     and scores, the deck COUNT) — never another seat's private cards, never
+     the deck order. What a world may show through which window is the
+     module's declaration, enforced by the host's capability scoping.
+  5. **Persistence is explicit promotion only.** Sessions die by
+     `close_session`: the working state is dropped, and the final game
+     record is the ONLY thing persisted — filed to the module's own board as
+     an ESTABLISHED, provenanced assertion (P1/P12). Every op response also
+     lands as a CANDIDATE on the requester's board with cross provenance,
+     forming an inspectable game-history log — exchange semantics unchanged
+     from ADR-0020 D4.
+  6. **Games end by the module's declared rules.** Simplified canonical
+     Pazaak (declared in full in `PAZAAK_RULES`): 30-card deck, 5+2+1 deal,
+     play/swap/discard at 3 actions per turn, bust = 0 and play barred,
+     target 25 default; termination at a round boundary on target-hit or on
+     the dead state (every seat's hand and table empty — nothing can ever be
+     played or drawn again), un-busted-largest-score wins, ties to the
+     earliest seat. Deterministic: seeded Fisher-Yates (pinned CPython 3.12),
+     content-derived ids, no wall clock.
+- **Consequences:** (a) any stateful program (games, simulators, long agent
+  runs) becomes a module by the same pattern — the manifest's capabilities
+  are the API, everything else is private; (b) an LLM host service (the
+  7-8B language organ) can DRIVE the game by reading the declared surfaces
+  and emitting capability calls — it carries no rules and no state, so its
+  outputs can never corrupt the game; (c) the manifest contract
+  (kainos/module/1) needed NO breaking change — sessions are a capability
+  design pattern, not a host primitive (P10: the host stays dumb); (d)
+  reference implementation + gates: `src/kainos/module/pazaak.py`,
+  `tests/test_module_pazaak.py` (14 pins), bench **e7.pazaak 12/12**
+  (registered; registry now 55).
+- **Status:** accepted.
+
 ## Log discipline
 
 Append-only: new decisions get the next number; a superseded ADR stays, marked

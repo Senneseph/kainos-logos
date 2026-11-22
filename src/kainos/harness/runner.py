@@ -60,6 +60,7 @@ from kainos.game.e53 import E5_3Experiment
 from kainos.game.e54 import E5_4Experiment
 from kainos.game.shared_grid import E5_1Experiment
 from kainos.module.bench import E7_ModuleExperiment
+from kainos.module.bench_pazaak import E7_PazaakExperiment
 from kainos.multimodal.bench import E3_4Experiment
 from kainos.projection.bench import E3_6Experiment
 from kainos.puzzle.bench import E4_1Experiment
@@ -128,7 +129,9 @@ class Result:
     passed: bool
     value: float
     evidence: list[Path] = field(default_factory=list)
-    config: dict = field(default_factory=dict)  # seed, commit, dataset_hash — reproducibility
+    config: dict = field(
+        default_factory=dict
+    )  # seed, commit, dataset_hash — reproducibility
     threshold: str | None = None
     skipped: bool = False
 
@@ -200,6 +203,7 @@ REGISTRY: dict[str, Experiment] = {
     "e6.35": E6_35Experiment(),
     "e6.36": E6_36Experiment(),
     "e7.module": E7_ModuleExperiment(),
+    "e7.pazaak": E7_PazaakExperiment(),
 }
 
 
@@ -212,11 +216,15 @@ def resolve(name: str) -> Experiment:
     if len(candidates) == 1:
         return REGISTRY[candidates[0]]
     if not candidates:
-        raise LookupError(f"unknown experiment {name!r}; registered: {', '.join(sorted(REGISTRY))}")
+        raise LookupError(
+            f"unknown experiment {name!r}; registered: {', '.join(sorted(REGISTRY))}"
+        )
     raise LookupError(f"ambiguous experiment {name!r}: {', '.join(candidates)}")
 
 
-def selected(name: str | None = None, all: bool = False, phase: int | None = None) -> list[Experiment]:
+def selected(
+    name: str | None = None, all: bool = False, phase: int | None = None
+) -> list[Experiment]:
     """The experiments a run command selected (exactly one of name / all / phase)."""
 
     if all:
@@ -228,7 +236,9 @@ def selected(name: str | None = None, all: bool = False, phase: int | None = Non
         keys = sorted(k for k in REGISTRY if k.startswith(prefix))
         if not keys:
             phases = sorted({k[: k.index(".")] for k in REGISTRY if "." in k})
-            raise LookupError(f"no experiments registered for phase {phase} (phases: {', '.join(phases)})")
+            raise LookupError(
+                f"no experiments registered for phase {phase} (phases: {', '.join(phases)})"
+            )
         return [REGISTRY[k] for k in keys]
     raise LookupError("nothing selected — use --name, --all, or --phase")
 
@@ -245,7 +255,10 @@ def git_commit() -> str:
         return env
     try:
         res = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=False
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=False,
         )
         if res.returncode == 0 and res.stdout.strip():
             return res.stdout.strip()
@@ -283,13 +296,18 @@ def run(exp: Experiment, out_dir: Path = RESULTS_DIR) -> Result:
         result.threshold = exp.threshold
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"{result.name}.json").write_text(
-        json.dumps(result_to_dict(result, exp), indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        json.dumps(result_to_dict(result, exp), indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
     )
-    (out_dir / f"{result.name}.md").write_text(render([result]) + "\n", encoding="utf-8")
+    (out_dir / f"{result.name}.md").write_text(
+        render([result]) + "\n", encoding="utf-8"
+    )
     return result
 
 
-def run_experiments(exps: Sequence[Experiment], out_dir: Path = RESULTS_DIR) -> tuple[list[Result], int]:
+def run_experiments(
+    exps: Sequence[Experiment], out_dir: Path = RESULTS_DIR
+) -> tuple[list[Result], int]:
     results: list[Result] = []
     rc = 0
     print(f"running {len(exps)} experiment(s) [commit {git_commit()}]")
@@ -301,7 +319,9 @@ def run_experiments(exps: Sequence[Experiment], out_dir: Path = RESULTS_DIR) -> 
             print(f"SKIP  {r.name}: {reason} — {out_dir / (r.name + '.md')}")
             continue
         mark = "PASS" if r.passed else "FAIL"
-        print(f"{mark}  {r.name}: {r.value} (threshold: {r.threshold}) — {out_dir / (r.name + '.md')}")
+        print(
+            f"{mark}  {r.name}: {r.value} (threshold: {r.threshold}) — {out_dir / (r.name + '.md')}"
+        )
         rc = rc or (0 if r.passed else 1)
     return results, rc
 
@@ -324,7 +344,10 @@ def load_results(out_dir: Path = RESULTS_DIR, phase: int | None = None) -> list[
         # same directory (e.g. evidence artifacts). ``value`` is part of the
         # persisted contract (Result) — full experiment reports that merely
         # share name/passed/config must not be mistaken for result records.
-        if not isinstance(d, dict) or not {"name", "passed", "config", "value"} <= d.keys():
+        if (
+            not isinstance(d, dict)
+            or not {"name", "passed", "config", "value"} <= d.keys()
+        ):
             continue
         if allowed is not None and d["name"] not in allowed:
             continue
@@ -333,7 +356,10 @@ def load_results(out_dir: Path = RESULTS_DIR, phase: int | None = None) -> list[
 
 
 def render_listing() -> str:
-    rows = ["| name | metric | threshold | hypothesis |", "|------|--------|-----------|------------|"]
+    rows = [
+        "| name | metric | threshold | hypothesis |",
+        "|------|--------|-----------|------------|",
+    ]
     for key in sorted(REGISTRY):
         exp = REGISTRY[key]
         rows.append(f"| {key} | {exp.metric} | {exp.threshold} | {exp.hypothesis} |")
@@ -345,10 +371,20 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     p = argparse.ArgumentParser(prog="kainos-experiment-runner", description=__doc__)
     group = p.add_mutually_exclusive_group(required=True)
-    group.add_argument("--all", action="store_true", help="run every registered experiment")
-    group.add_argument("--name", help="run one experiment (exact key or unique short name)")
-    group.add_argument("--phase", type=int, help="run all experiments registered for phase N")
-    p.add_argument("--results-dir", default=str(RESULTS_DIR), help=f"output dir (default: {RESULTS_DIR})")
+    group.add_argument(
+        "--all", action="store_true", help="run every registered experiment"
+    )
+    group.add_argument(
+        "--name", help="run one experiment (exact key or unique short name)"
+    )
+    group.add_argument(
+        "--phase", type=int, help="run all experiments registered for phase N"
+    )
+    p.add_argument(
+        "--results-dir",
+        default=str(RESULTS_DIR),
+        help=f"output dir (default: {RESULTS_DIR})",
+    )
     args = p.parse_args(argv)
     try:
         exps = selected(name=args.name, all=args.all, phase=args.phase)
