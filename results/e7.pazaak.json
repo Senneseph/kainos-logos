@@ -1,0 +1,17 @@
+{
+  "config": {
+    "commit": "85483bf",
+    "dataset_hash": null,
+    "seed": 0
+  },
+  "evidence": [
+    "results/e7.pazaak.evidence.json"
+  ],
+  "hypothesis": "a module can be a deterministic stateful program (Pazaak: the deck and every seat live in the module's private working state, never in a board and never in the host), while a Space only triggers declared capabilities (open/state/seat_view/play/swap/discard/pass/close), rule violations return as named first-class gaps, as many sessions as wanted run independently under their own settings, games end by the module's rules, the record is explicitly promoted on close, and the same settings + script reproduce the identical outcome",
+  "metric": "passed narrative checks (of 12)",
+  "name": "e7.pazaak",
+  "passed": true,
+  "skipped": false,
+  "threshold": "== 12",
+  "value": 12.0
+}

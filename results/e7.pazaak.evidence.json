@@ -1,0 +1,88 @@
+{
+  "checks": [
+    {
+      "label": "install: pazaak files its declared rules + deck census to its own board",
+      "n": 1,
+      "passed": true
+    },
+    {
+      "label": "two open sessions, content-addressed, independent settings (2p/t25 vs 3p/t20)",
+      "n": 2,
+      "passed": true
+    },
+    {
+      "label": "interleaved: a move in session A leaves session B byte-identical",
+      "n": 3,
+      "passed": true
+    },
+    {
+      "label": "privacy: deck order, hands and hidden cards never appear in the public state",
+      "n": 4,
+      "passed": true
+    },
+    {
+      "label": "seat_view: own hand+hidden visible, opponents' private cards are not",
+      "n": 5,
+      "passed": true
+    },
+    {
+      "label": "rule violation: wrong-turn play refused by name, nothing changed",
+      "n": 6,
+      "passed": true
+    },
+    {
+      "label": "session A (2p/t25) finishes by the rules: winner=anakin",
+      "n": 7,
+      "passed": true
+    },
+    {
+      "label": "session B (3p/t20) finishes independently: winner=leia",
+      "n": 8,
+      "passed": true
+    },
+    {
+      "label": "determinism: fresh module, same settings + script -> identical session and outcome",
+      "n": 9,
+      "passed": true
+    },
+    {
+      "label": "close: game record promoted (established, provenanced); session gone; re-close refused",
+      "n": 10,
+      "passed": true
+    },
+    {
+      "label": "consumer board = inspectable game history: every fact a cross-stamped candidate",
+      "n": 11,
+      "passed": true
+    },
+    {
+      "label": "ledger: 179 routed interactions, all inspectable",
+      "n": 12,
+      "passed": true
+    }
+  ],
+  "note": "ADR-0021 session pattern: stateful game module; host triggers only",
+  "passed": 12,
+  "pazaak_board": [
+    {
+      "id": "pazaak-deck-census",
+      "relation": "deck_census",
+      "status": "established"
+    },
+    {
+      "id": "pazaak-record-pz-f2e987a49234",
+      "relation": "game_record",
+      "status": "established"
+    },
+    {
+      "id": "pazaak-rule-deck",
+      "relation": "rule",
+      "status": "established"
+    },
+    {
+      "id": "pazaak-rule-play",
+      "relation": "rule",
+      "status": "established"
+    }
+  ]
+}
