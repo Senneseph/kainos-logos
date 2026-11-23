@@ -862,3 +862,93 @@ products installable under the same meta-framework.
   `tests/test_module_dnd.py::test_pwa_shell_is_served`; `list_campaigns`
   and CR-normalization pinned there too; ruff/mypy/pytest green; the
   product image runs both data pins' verification at build time.
+
+## ADR-0025: Campaigns persist — deterministic world files, exact RNG continuation (owner recommendation, 2026-11-23)
+
+**Context.** A table people *install* that forgets the party when the
+laptop sleeps is a demo, not a product. But the module's worlds are
+module-private working state, and the platform's discipline says the
+module owns its state — so the module owns the *serialization* too; the
+host only does file I/O.
+
+**Decision.** `engine.Campaign.to_state()/from_state()` are the canonical
+(des)erialization (actors, encounter, history, and the campaign RNG's
+full state). `persist.py` is a file layer over `KAINOS_TABLE_HOME`
+(default `~/.kainos-table`): one JSON world per campaign, sorted-key
+bytes (the same world is always the same file — the file is a citable
+artifact), atomic replace, save after every triggered op, load at boot.
+A corrupt world file is a **loud boot failure** (`PersistError` → typed
+500 at startup), never a silent skip — the legal-doom pin discipline,
+applied to game state.
+
+**Why not a database.** A handful of small JSON files is greppable,
+diffable, and copyable — "send the other player a backup" is a `cp`.
+When campaigns need cross-device sync or many concurrent tables, that is
+a stated future ADR, not a migration into mystery now.
+
+**Consequences.** (a) Bench `e7.dnd` 15→16: world bytes deterministic,
+reloaded world == live world at the same ledger point, and two homes
+holding the same file roll the *identical next die* (RNG continuation is
+the honest check — not "it comes back," but "it comes back *the same*");
+(b) e2e exercises a real process restart; (c) the PWA's home screen now
+lists closed tables alongside open ones, with their outcomes; (d) Docker
+users mount a volume on the table home (`docs/deploy.md`).
+- **Gates:** `tests/test_module_dnd.py` (isolated-home fixture — tests
+  never touch a real home), bench 16, e2e restart section.
+
+## ADR-0026: Private tables by default — one pure auth function + the public play-table option (owner recommendation, 2026-11-23)
+
+**Context.** Exposing the table publicly is reasonable *only because the
+table carries no private data* (pinned public OGC + player-chosen
+character names) — and the whole point of that argument is to keep a
+stranger's machine from touching *your* campaigns.
+
+**Decision.** `TABLE_TOKEN` (env or `--token`, CLI wins) switches the
+table from open to private: every path but `GET /health` requires
+`Authorization: Bearer <token>`. The entire policy is one pure function
+(`serve.auth_ok`): `required=="" → open; /health → always the ops
+probe; else constant-time bearer compare` — a 401 body names exactly
+what is missing. The PWA treats 401 as "ask once": it prompts, stores
+the token, and retries. No sessions, no user model, no per-role
+privileges — a table is one token, and that is the right size.
+
+**Public table = same image.** A VPS + Caddy recipe with a long random
+token lands in `docs/deploy.md`, including the honest footnotes:
+character names are personal strings (don't seat a screen name you
+wouldn't want a stranger to read), and `/health` stays open by design
+so orchestrators' healthchecks work on a private table.
+- **Gates:** `test_auth_policy_is_one_pure_function` + a real
+  subprocess server with `TABLE_TOKEN` set (200/401/401/200 matrix over
+  the wires) in `tests/test_e2e_http.py`.
+
+## ADR-0027: Party seats — declared sight per player + table join codes (owner recommendation, 2026-11-23)
+
+**Context.** "Really fun and easy to use" is unmet by a single DM
+screen: each player's phone should be *their* sheet. The platform
+already answers what a seat may see (Pazaak's `seat_view` is the
+reference), so the D&D module gets the same declared-sight capability
+instead of a second, client-side rules engine.
+
+**Decision.** `seat_view` (capability 16) takes `{campaign, seat}` and
+returns exactly what that player may see: their own full sheet, the
+**public** table (all combatants with HP — D&D HP are open information —
+turn order, round, status), and the honest `your_turn` flag. Hidden:
+other players' classes/abilities/sheets, DM advice, the RNG. The PWA
+renders it as a mobile seat screen (turn banner, HP, dice, party
+status); dice come back from the table's seeded RNG — the seat screen
+is still a pure API client.
+
+**Join flow.** A table's shareable code is `cid[-6:]` uppercased;
+`GET /campaigns?join=CODE` resolves it to the open campaign (exact,
+case-insensitive, closed tables never appear). The DM screen shows the
+code as a chip; the PWA home has the join card (code → sit down as one
+of the listed characters).
+
+**Consequences.** (a) The privacy story is *platform-level*, not
+courtesy: a player's phone cannot render the DM screen because the
+module would have to say it is allowed to; (b) bench `e7.dnd` 16→17
+pins the sight boundaries + code join/expire; (c) e2e pins join/seat
+over the wires; (d) seats add no new state — a seat is a projection, so
+persisting the table persists the seats for free.
+- **Gates:** `tests/test_module_dnd.py` seat/join pins (24 total in the
+  file), bench 17, e2e join/seat section, `docs/dnd-api.md`.

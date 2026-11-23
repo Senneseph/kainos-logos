@@ -27,10 +27,12 @@ def _free_port() -> int:
 
 
 class Server:
-    def __init__(self, home: Path):
+    def __init__(self, home: Path, token: str = ""):
         self.port = _free_port()
         self.base = f"http://127.0.0.1:{self.port}"
         env = dict(os.environ, KAINOS_TABLE_HOME=str(home))
+        if token:
+            env["TABLE_TOKEN"] = token
         self.proc = subprocess.Popen(
             [PY, "-m", "kainos.dnd.serve", "--host", "127.0.0.1",
              "--port", str(self.port)],
@@ -61,9 +63,9 @@ class Server:
             self.proc.kill()
 
     # tiny JSON client
-    def get(self, path: str):
+    def get(self, path: str, headers: dict | None = None):
         """GET; returns the JSON body even for named error statuses."""
-        req = urllib.request.Request(self.base + path)
+        req = urllib.request.Request(self.base + path, headers=headers or {})
         try:
             with urllib.request.urlopen(req, timeout=5) as r:
                 return json.loads(r.read())
@@ -78,16 +80,51 @@ class Server:
         except urllib.error.HTTPError as e:
             return e.code, e.read(), e.headers.get_content_type()
 
-    def post(self, path: str, body: dict):
+    def post(self, path: str, body: dict, headers: dict | None = None):
         data = json.dumps(body).encode()
         req = urllib.request.Request(
             self.base + path, data=data,
-            headers={"Content-Type": "application/json"})
+            headers={"Content-Type": "application/json", **(headers or {})})
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
             return json.loads(e.read())
+
+
+def test_auth_policy_is_one_pure_function() -> None:
+    from kainos.dnd.serve import auth_ok
+
+    # open table (no token configured)
+    assert auth_ok("", None, False)
+    assert auth_ok("", None, True)
+    # token configured: wrong/missing = out, right = in
+    assert not auth_ok("kainos", None, False)
+    assert not auth_ok("kainos", "Bearer wrong", False)
+    assert not auth_ok("kainos", "kainos", False)  # needs the Bearer form
+    assert auth_ok("kainos", "Bearer kainos", False)
+    # /health stays the ops probe even on a private table
+    assert auth_ok("kainos", None, True)
+    assert auth_ok("kainos", "Bearer anything", True)
+
+
+def test_private_table_over_wire(tmp_path: Path) -> None:
+    srv = Server(tmp_path / "home", token="s3cret")
+    try:
+        # health: open (the readiness probe)
+        h = srv.get("/health")
+        assert h["ok"]
+        # everything else is 401 until the bearer arrives
+        assert "error" in srv.get("/campaigns")
+        got = srv.get("/campaigns", headers={"Authorization": "Bearer s3cret"})
+        assert "campaigns" in got
+        assert "error" in srv.get(
+            "/campaigns", headers={"Authorization": "Bearer wrong"})
+        opened = srv.post("/campaigns", {"name": "Priv", "edition": "dnd-5e"},
+                          headers={"Authorization": "Bearer s3cret"})
+        assert opened["cid"].startswith("dnd-")
+    finally:
+        srv.stop()
 
 
 def test_e2e_full_session_and_restart(tmp_path: Path) -> None:

@@ -17,7 +17,9 @@ Endpoints: see docs/dnd-api.md (all JSON in / JSON out).
 from __future__ import annotations
 
 import argparse
+import hmac
 import json
+import os
 import re
 import sys
 import threading
@@ -244,11 +246,38 @@ def new_host() -> Host:
     return Host()
 
 
+def auth_ok(required: str, header_auth: str | None, is_health: bool) -> bool:
+    """The whole auth policy in one pure function:
+
+    * no token configured  -> open table (the local default)
+    * token configured     -> ``Authorization: Bearer <token>`` on every path
+                               except GET /health (the ops/readiness probe;
+                               it reveals only the pack inventory + counts)
+    """
+    if not required:
+        return True
+    if is_health:
+        return True
+    provided = header_auth or ""
+    return hmac.compare_digest(provided, f"Bearer {required}")
+
+
 class Handler(BaseHTTPRequestHandler):
     """The thin shell: parse -> route -> JSON. Nothing else."""
 
     server_version = "kainos-table/0.1"
     host: Host  # set in main()
+    token: str = ""  # set in main(); "" = open table
+
+    def _authorized(self, is_health: bool = False) -> bool:
+        return auth_ok(
+            Handler.token,
+            self.headers.get("Authorization"),
+            is_health)
+
+    def _unauthorized(self) -> None:
+        self._send(401, {"error": "unauthorized: this table requires a token "
+                                   "(Authorization: Bearer …)"})
 
     def log_message(self, *a: object) -> None:  # quiet
         pass
@@ -284,6 +313,9 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"ok": True})
 
     def do_GET(self) -> None:
+        is_health = urlsplit(self.path).path.rstrip("/") == "/health"
+        if not self._authorized(is_health):
+            return self._unauthorized()
         try:
             out = Handler.host.route_get(self.path)
         except ApiError as e:
@@ -303,6 +335,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, out)
 
     def do_POST(self) -> None:
+        if not self._authorized():
+            return self._unauthorized()
         path = urlparse(self.path).path.rstrip("/")
 
         def run() -> dict:
@@ -315,11 +349,16 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="the D&D table API")
     ap.add_argument("--port", type=int, default=8788)
     ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--token", default=None,
+                    help="require Bearer auth (also via TABLE_TOKEN; CLI wins)"
+                         "; leave unset for an open local table")
     args = ap.parse_args(argv)
     Handler.host = Host()
+    Handler.token = args.token or os.environ.get("TABLE_TOKEN") or ""
     srv = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f"the table is up: http://{args.host}:{args.port}   (llm: {LLM.probe()})",
-          flush=True)
+    mode = "auth on" if Handler.token else "open (no token)"
+    print(f"the table is up: http://{args.host}:{args.port}   "
+          f"(auth: {mode}, llm: {LLM.probe()})", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

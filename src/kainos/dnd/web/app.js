@@ -13,9 +13,15 @@ const $app = document.getElementById("app");
 const $net = document.getElementById("netbar");
 let audio = null;
 
-// ── tiny JSON client ─────────────────────────────────────────────────────
-async function call(path, method = "GET", body) {
+// ── tiny JSON client (token-aware: 401 -> ask once -> retry) ─────────────
+const TOKEN_KEY = "kainos-table-token";
+const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } };
+const setToken = (v) => { try { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); } catch {} };
+
+async function call(path, method = "GET", body, _noRetry) {
   const opt = { method, headers: {} };
+  const tok = getToken();
+  if (tok) opt.headers["authorization"] = "Bearer " + tok;
   if (body !== undefined) {
     opt.headers["content-type"] = "application/json";
     opt.body = JSON.stringify(body);
@@ -29,6 +35,14 @@ async function call(path, method = "GET", body) {
   }
   $net.classList.add("hidden");
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !_noRetry) {
+    const next = prompt("This table is private. Token:");
+    if (next && next.trim()) {
+      setToken(next.trim());
+      return call(path, method, body, true);
+    }
+    throw new Error("token required");
+  }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }
