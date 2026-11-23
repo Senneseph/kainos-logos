@@ -1029,3 +1029,78 @@ back exactly as ADR-0020 D5 requires.
   (fetch + load) stays in leddom under the CourtListener token gate
   (ops/caselaw-token.md) — the platform can READ case law, only the
   owner's CLI can PIN it.
+
+---
+
+## ADR-0030: legal operation modes — one answer, three rooms (owner request, 2026-11-24)
+
+**Context.** The module answers "what does the codex say" from a single
+deterministic home (`leddom.reason.consult`), but a person in a *general
+inquiry*, an attorney in a *law office*, and someone standing in a
+*courtroom or a meeting* each need a different presentation of that
+same answer. The owner asked for "different modes of operation for each
+scenario — exactly as you think they might need to be from the UI side
+/ quick features." The redline in force: any mode must change the
+*presentation*, never the *law*; the findings, oracles, case-law state,
+and memo are computed once, in the core, and must be byte-identical
+across modes.
+
+**Decision.** A new pure presentation layer, `leddom/modes.py` (legal-
+doom; the single home for *how a given answer is served*), with three
+modes:
+
+- **`general`** — General inquiry (the default citizen surface).
+  Surfaces: a plain-language summary, a "what to do next" list
+  (finding/predicate-driven + date-driven), and the *deadline cards*
+  (the computed dates). The "days remaining" count is a client-side
+  browser-clock presentation — the server computes only the *date*.
+- **`counsel`** — Law office. Surfaces: the copy-ready citation list,
+  the case-law state split (pinned-verbatim with sha256 vs named-only,
+  never cited), the exact version + as-of record the answer ran against,
+  the full memo, and a **deterministic `diff_runs`** — when the facts
+  change and the answer re-runs, exactly which findings/oracles moved.
+- **`forum`** — Courtroom & meetings. Surfaces: *talking points*
+  straight from the findings (what helps, what hurts / is conditional,
+  the venue route, what is citable vs not-yet-citable), *exhibit
+  references* (verbatim pulled on demand through the section surface),
+  and the **`compare`** quick feature — two provisions side-by-side,
+  each full-verbatim with its own hash + version.
+
+The consult output itself is unchanged; `brief(out, mode, as_of, facts)`
+returns the mode-specific envelope on top. Invariants, enforced by the
+gates: (1) `brief` never mutates `findings` / `oracles` / `case_law` /
+`markdown`; (2) no wall clock in the brief (only dates the codex
+computed; deadline cards carry the date, the client counts down);
+(3) same input → byte-identical brief, every run.
+
+**Module surface (kainos.legal).** `ask` gains an optional `mode`
+(default `general`) + `as_of` payload key and returns the brief; two new
+*declared, read-only* capabilities: `modes` (relation `mode_registry` —
+the registry the host UI renders from, in stable order) and `compare`
+(relation `section_compare` — two citations, both verbatim, each
+hashed). The host never re-presents law itself and never writes through
+the mode surface; the write path (case-law pinning) still lives only in
+leddom under the token gate.
+
+**Client (leddom PWA).** The start tab opens with a mode band (pick the
+room); the answer tab carries mode pills that re-ask the *same*
+deterministic facts in another room (the memo stays identical, the
+brief re-renders), a "change the facts & re-run" button, and the
+forum/counsel quick panes. A compare tab renders the two provisions
+side-by-side. The service-worker shell is version-bumped.
+
+**Gates.** legal-doom: `tests/test_modes.py` (registry order/shape,
+unknown-mode refusal, byte-identical twin-run briefs per mode,
+mode-divergence, law-never-changed across modes, as-of passthrough,
+citation dedupe/order + short hash, deadline discipline — only computed
+*date strings* surface, fee/route/missing-date structs do not, diff
+determinism + fact-change + synthetic status-change, and the full API
+surface: `/api/modes`, ask+mode echo across the three rooms, unknown
+mode → 400, **same-facts-same-law-across-modes** at the HTTP boundary,
+`/api/compare` with sha256-verified bodies + 404-on-one-missing,
+`/api/diff`; plus the CLI `ask --mode` and `compare`). Kainos:
+`tests/test_module_legal.py` (manifest now carries `modes`+`compare`),
+bench `e7.legal` check **[12]** (all three rooms byte-identical on the
+law layer, mode-tagged briefs, `compare` verbatim+hashed, unknown mode
+is a named `CapabilityGap`) raising the experiment to **12/12**; runner
+gains nothing new (e7.legal already registered).

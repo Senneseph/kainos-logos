@@ -196,6 +196,48 @@ def narrative() -> dict:
            "case-law surface: declared, offline, honest-when-empty, named "
            "gaps (verifies any pinned opinion verbatim)")
 
+    # [12] modes of operation (ADR-0030): the ONE ask home serves all
+    # three rooms, and the rooms change the presentation, never the law —
+    # findings/oracles/case_law/markdown are byte-identical across modes.
+    ask_payload = {"vertical": "contract", "answers": fl_answers}
+    a_gen = m.provide("ask", dict(ask_payload, mode="general"),
+                      legal_board)[-1].context.data
+    a_cns = m.provide("ask", dict(ask_payload, mode="counsel"),
+                      legal_board)[-1].context.data
+    a_frm = m.provide("ask", dict(ask_payload, mode="forum"),
+                      legal_board)[-1].context.data
+    law_keys = ("findings", "oracles", "case_law", "markdown")
+    same_law = all(
+        json.dumps(a_gen[k], sort_keys=True, default=str)
+        == json.dumps(a_cns[k], sort_keys=True, default=str)
+        == json.dumps(a_frm[k], sort_keys=True, default=str)
+        for k in law_keys)
+    reg = m.provide("modes", {}, legal_board)[-1].context.data
+    modes_ok = ({"modes", "compare"} <= mf_caps
+                and [x["id"] for x in reg.get("modes", [])]
+                == ["general", "counsel", "forum"]
+                and a_gen["mode"] == "general" and "next_steps" in a_gen["brief"]
+                and a_cns["mode"] == "counsel" and "citations_block" in a_cns["brief"]
+                and a_frm["mode"] == "forum" and "talking_points" in a_frm["brief"]
+                and same_law)
+    cmp_ = m.provide("compare",
+                     {"a": "T.C.A. § 47-2-314", "b": "F.S. § 672.201"},
+                     legal_board)[-1].context.data
+    modes_ok = modes_ok and all(
+        side["body_sha256"] == hashlib.sha256(
+            (side.get("body") or "").encode()).hexdigest()
+        and len(side.get("body") or "") > 100
+        for side in (cmp_["a"], cmp_["b"]))
+    try:
+        m.provide("ask", dict(ask_payload, mode="bogus"), legal_board)
+        modes_ok = False
+    except CapabilityGap:
+        pass
+    _check(12, modes_ok,
+           "modes: one ask home, three rooms — byte-identical law layer "
+           "across modes, mode-tagged briefs, compare verbatim+hashed, "
+           "unknown mode = named gap")
+
     # [10] the ADR-0020 promise at legal scale: consented cross-module ask
     # lands as a cross-stamped CANDIDATE on the watcher's board only…
     space.install(WatcherModule())
@@ -236,11 +278,13 @@ class E7_LegalExperiment:
         "private board, span-locked citations on every finding, the "
         "state-isolation redline (FL answers never cite TN and vice versa), "
         "a local-only private-document lane whose term quotes are verbatim "
-        "slices of the document, given-date determinism, named gaps, and "
-        "consented cross-module delivery with a reversible rollback"
+        "slices of the document, given-date determinism, named gaps, "
+        "operation modes (one answer, three rooms, byte-identical law "
+        "layer), and consented cross-module delivery with a reversible "
+        "rollback"
     )
-    metric = "passed narrative checks (of 11)"
-    threshold = "== 11"
+    metric = "passed narrative checks (of 12)"
+    threshold = "== 12"
 
     def run(self) -> Result:
         import os
@@ -270,7 +314,7 @@ class E7_LegalExperiment:
             ],
         }, indent=1), encoding="utf-8")
         return Result(
-            name=self.name, passed=passed == 11, value=float(passed),
+            name=self.name, passed=passed == 12, value=float(passed),
             evidence=[ev_p],
             config={"commit": commit, "metric": self.metric,
                     "threshold": self.threshold})

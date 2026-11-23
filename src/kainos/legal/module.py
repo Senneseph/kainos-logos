@@ -65,10 +65,13 @@ class LegalDoomModule(Module):
             # ── reasoning surface (read-only over the codex) ──
             {"name": "ask", "relation": "legal_answer",
              "description": "Payload {facts[], fee_specs?} or "
-                            "{vertical, answers, fee_specs?}; run the "
-                            "deterministic wizard/answer and return cited "
-                            "findings + oracles + the renderer memo. "
-                            "Local-only, span-locked, no network."},
+                            "{vertical, answers, fee_specs?}, plus optional "
+                            "{mode: general|counsel|forum} and {as_of}: run "
+                            "the deterministic wizard/answer and return cited "
+                            "findings + oracles + the renderer memo. A mode "
+                            "adds the leddom.modes brief (a presentation "
+                            "layer — the law layer is identical in every "
+                            "mode). Local-only, span-locked, no network."},
             {"name": "citations", "relation": "legal_citings",
              "description": "Payload {section}; fetch one pinned statute "
                             "section verbatim (text + provenance) — a "
@@ -107,6 +110,18 @@ class LegalDoomModule(Module):
                             "opinion verbatim (+ sha256); with quote, "
                             "the span-locked proof (the citation redline "
                             "extends to case law)."},
+            # ── modes of operation (ADR-0030; read-only, pure) ──
+            {"name": "modes", "relation": "mode_registry",
+             "description": "Payload {}; the three operation modes (general "
+                            "inquiry / law office / courtroom-meeting) with "
+                            "their quick features, in stable order. The "
+                            "registry the host UI renders from — the host "
+                            "never re-presents law itself."},
+            {"name": "compare", "relation": "section_compare",
+             "description": "Payload {a, b}; courtroom quick feature — two "
+                            "citations or section ids, both returned full "
+                            "verbatim with body sha256 + version (what you "
+                            "quote is what's there)."},
         ],
         "ingests": [
             # the document lane is a declared ingest kind too (Space can
@@ -238,25 +253,50 @@ class LegalDoomModule(Module):
             return self._case_search(le, payload)
         if capability == "case_cite":
             return self._case_cite(le, payload)
+        if capability == "modes":
+            from leddom.modes import mode_list  # type: ignore[import-not-found]
+            return {"modes": mode_list(), "pin": self._pin}
+        if capability == "compare":
+            return self._compare(le, payload)
         raise CapabilityGap(f"legal: no body for {capability!r}")
 
     def _ask(self, le: ModuleType, payload: dict) -> dict:
+        from leddom.modes import MODES  # type: ignore[import-not-found]
+        from leddom.modes import brief as brief_fn
         from leddom.reason import CaseFact, consult, consult_wizard  # type: ignore[import-not-found]
 
         store = self._store_handle()
+        as_of = payload.get("as_of")
+        facts_for_brief = None
         if payload.get("vertical") is not None and "answers" in payload:
             out = consult_wizard(
                 store, str(payload["vertical"]),
                 {str(k): v for k, v in payload["answers"].items()},
-                fee_specs=payload.get("fee_specs") or [])
+                fee_specs=payload.get("fee_specs") or [], as_of=as_of)
+            facts_for_brief = [p for (p, _args) in
+                               out.get("compiled_facts", [])]
         else:
             raw = payload.get("facts") or []
             if not raw:
                 raise CapabilityGap(
                     "legal: ask needs {facts[]} or {vertical, answers}")
             facts = [CaseFact(**f) for f in raw]
+            facts_for_brief = [f.get("predicate") for f in raw]
             out = consult(store, facts,
-                          fee_specs=payload.get("fee_specs") or [])
+                          fee_specs=payload.get("fee_specs") or [],
+                          as_of=as_of)
+        # The mode is a presentation layer over this one answer: the
+        # findings/oracles/case_law/markdown above are computed exactly
+        # once, in the core, and are identical in every mode (the bench
+        # asserts it). One home for the brief too: leddom.modes.
+        mode = payload.get("mode") or "general"
+        if mode not in MODES:
+            raise CapabilityGap(
+                f"legal: unknown mode {mode!r} (expected one of "
+                f"{sorted(MODES)})")
+        out["mode"] = mode
+        out["brief"] = brief_fn(out, mode, as_of=as_of,
+                                facts=facts_for_brief)
         out["pin"] = self._pin
         return out
 
@@ -327,6 +367,30 @@ class LegalDoomModule(Module):
         out = contract_deadlines(store, doc, dates).to_dict()
         out["pin"] = self._pin
         return out
+
+    def _compare(self, le: ModuleType, payload: dict) -> dict:
+        """Courtroom side-by-side: same resolution as the citations
+        capability, for two pins at once, each hashed."""
+        import hashlib
+
+        a = (payload.get("a") or "").strip()
+        b = (payload.get("b") or "").strip()
+        if not a or not b:
+            raise CapabilityGap("legal: compare needs {a, b}")
+        store = self._store_handle()
+
+        def _one(c: str) -> dict:
+            try:
+                s = leddom_section(store, c)
+            except LegalPrecondition as e:
+                raise CapabilityGap(f"legal: {e}")
+            s = dict(s)
+            s["requested_as"] = c
+            s["body_sha256"] = hashlib.sha256(
+                (s.get("body") or "").encode("utf-8")).hexdigest()
+            return s
+
+        return {"a": _one(a), "b": _one(b), "pin": self._pin}
 
     def _case_search(self, le: ModuleType, payload: dict) -> dict:
         from leddom.ingest import caselaw  # type: ignore[import-not-found]

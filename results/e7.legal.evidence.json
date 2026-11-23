@@ -1,10 +1,10 @@
 {
- "commit": "8a9d379",
+ "commit": "unknown",
  "checks": [
   {
    "n": 1,
    "ok": true,
-   "label": "codex pin: legal-doom @ 1aa922d24a76, store 617476096 B"
+   "label": "codex pin: legal-doom @ c0e8bd3eef8f, store 617476096 B"
   },
   {
    "n": 2,
@@ -50,6 +50,11 @@
    "n": 11,
    "ok": true,
    "label": "case-law surface: declared, offline, honest-when-empty, named gaps (verifies any pinned opinion verbatim)"
+  },
+  {
+   "n": 12,
+   "ok": true,
+   "label": "modes: one ask home, three rooms \u2014 byte-identical law layer across modes, mode-tagged briefs, compare verbatim+hashed, unknown mode = named gap"
   },
   {
    "n": 10,
