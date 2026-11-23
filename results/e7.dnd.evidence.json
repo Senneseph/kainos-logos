@@ -74,9 +74,19 @@
    "label": "rule_lookup: verbatim span-cited SRD 5.2.1 (CC-BY) \u2014 5 search hits, section 'Making an Attack' sha-verified, fresh-module citation identical",
    "n": 15,
    "ok": true
+  },
+  {
+   "label": "persistence: world bytes deterministic, reloaded brief identical, RNG state continues exactly (twin reloads roll identically)",
+   "n": 16,
+   "ok": true
+  },
+  {
+   "label": "party seats: own sheet complete, other player's class hidden, no DM advice, your_turn honest, join code resolves the table (and not when closed)",
+   "n": 17,
+   "ok": true
   }
  ],
- "commit": "468bf3d",
+ "commit": "626c4ea",
  "note": "ADR-0022/0023: the module is the table (DM/NPC/scene/music), OGC pack + pinned SRD 5.2.1 rulebook with span citations, host and LLM trigger/narrate only",
  "passed": true
 }
