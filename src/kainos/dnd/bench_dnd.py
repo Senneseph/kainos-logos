@@ -456,6 +456,56 @@ def narrative() -> Space:
         "persistence: world bytes deterministic, reloaded brief identical, "
         "RNG state continues exactly (twin reloads roll identically)")
 
+
+    # [17] party seats: the declared sight of a player. Own sheet complete,
+    # the other player's class hidden, no DM advice, your_turn honest, and
+    # the join code resolves the table (and lists nothing when closed).
+    seat_ok = False
+    try:
+        h = Host(persist=False)
+        r = h.route_post("/campaigns",
+                         {"name": "Seat Pin", "edition": "dnd-5e", "seed": 31})
+        cid = r["cid"]
+        h.route_post(f"/campaigns/{cid}/pcs",
+                     {"name": "Ada", "class": "Fighter", "level": 3})
+        h.route_post(f"/campaigns/{cid}/pcs",
+                     {"name": "Bo", "class": "Wizard", "level": 3})
+        sp = h.route_post(f"/campaigns/{cid}/npcs",
+                          {"monster": "goblin", "count": 1})
+        lab = sp["npcs"][0]["label"]
+        h.route_post(f"/campaigns/{cid}/encounter", {"npcs": [lab]})
+        v = h.route_get(f"/campaigns/{cid}/seat?name=Ada")
+        own_ok = v["you"]["class"] == "Fighter" and "abilities" in v["you"]
+        bo = next(x for x in v["party"] if x["label"] == "Bo")
+        hidden_ok = bo == {"label": "Bo", "kind": "pc", "alive": True,
+                           "you": False}
+        dm_ok = "advice" not in v
+        codes = {}
+        for _ in range(8):
+            vv = h.route_get(f"/campaigns/{cid}/seat?name=Ada")
+            cur = vv["table"]["current"]
+            codes[cur] = vv["your_turn"]
+            if cur is None:
+                break
+            h.route_post(f"/campaigns/{cid}/end-turn", {"actor": cur})
+        turn_ok = codes.get("Ada") is True
+        rows = h.route_get("/campaigns")["campaigns"]
+        row = next(x for x in rows if x["cid"] == cid)
+        hit = h.route_get("/campaigns?join=" + row["code"])["campaigns"]
+        join_ok = [x["cid"] for x in hit] == [cid]
+        h.route_post(f"/campaigns/{cid}/close", {})
+        join_ok = join_ok and \
+            h.route_get("/campaigns?join=" + row["code"])["campaigns"] == []
+        seat_ok = own_ok and hidden_ok and dm_ok and turn_ok and join_ok
+    except Exception:  # noqa: BLE001 - reported as the check result
+        seat_ok = False
+    _check(
+        17,
+        seat_ok,
+        "party seats: own sheet complete, other player's class hidden, no DM "
+        "advice, your_turn honest, join code resolves the table (and not when "
+        "closed)")
+
     return s
 
 
@@ -485,7 +535,7 @@ class E7_DndExperiment:
         "table op-for-op"
     )
     metric = "passed narrative checks (of 14)"
-    threshold = "== 16"
+    threshold = "== 17"
 
     def run(self) -> Result:
         import os
@@ -503,7 +553,7 @@ class E7_DndExperiment:
                      "music), OGC pack + pinned SRD 5.2.1 rulebook with "
                      "span citations, host and LLM trigger/narrate only"),
             "commit": commit,
-            "passed": passed == 16,
+            "passed": passed == 17,
         }
         out = default_results_dir()
         out.mkdir(parents=True, exist_ok=True)
@@ -511,7 +561,7 @@ class E7_DndExperiment:
         evidence.write_text(json.dumps(ev, indent=1, sort_keys=True) + "\n")
         return Result(
             name=self.name,
-            passed=passed == 16,
+            passed=passed == 17,
             value=float(passed),
             evidence=[evidence],
         )
@@ -522,11 +572,11 @@ def main() -> int:
     passed = sum(1 for _, ok, _ in _RESULTS if ok)
     for n, ok, label in _RESULTS:
         mark = "PASS" if ok else "FAIL"
-        print(f"  [{n:2d}/16] {mark} - {label}")
-    if passed != 16:
-        print(f"\ne7.dnd FAILED: {passed}/16")
+        print(f"  [{n:2d}/17] {mark} - {label}")
+    if passed != 17:
+        print(f"\ne7.dnd FAILED: {passed}/17")
         return 1
-    print("\ne7.dnd CLEAN: 16/16 (the module is the table: DM/NPC/scene/music, "
+    print("\ne7.dnd CLEAN: 17/17 (the module is the table: DM/NPC/scene/music, "
           "deterministic, host+LLM trigger and narrate only)")
     return 0
 

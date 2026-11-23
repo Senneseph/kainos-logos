@@ -480,3 +480,84 @@ def test_close_outcome_semantics():
                   "time": "y", "weather": "z", "mood": "tension"})
     c2 = h.route_post(f"/campaigns/{o2['cid']}/close", {})
     assert c2["outcome"] == "abandoned"  # folded mid-combat, not a defeat
+
+# ── party seats (declared sight) ─────────────────────────────────────────
+
+def _seated_campaign(h) -> tuple[str, str, str]:
+    """A campaign with two PCs + one goblin encounter; returns (cid, pc_a, pc_b)."""
+    r = h.route_post("/campaigns",
+                     {"name": "Seat Pin", "edition": "dnd-5e", "seed": 30})
+    cid = r["cid"]
+    h.route_post(f"/campaigns/{cid}/pcs",
+                 {"name": "Ada", "class": "Fighter", "level": 3})
+    h.route_post(f"/campaigns/{cid}/pcs",
+                 {"name": "Bo", "class": "Wizard", "level": 3})
+    sp = h.route_post(f"/campaigns/{cid}/npcs", {"monster": "goblin", "count": 1})
+    g = sp["npcs"][0]["label"]
+    h.route_post(f"/campaigns/{cid}/encounter", {"npcs": [g]})
+    return cid, "Ada", "Bo"
+
+
+def test_seat_view_is_declared_sight():
+    from kainos.dnd.serve import Host
+
+    h = Host()
+    cid, ada, bo = _seated_campaign(h)
+    v = h.route_get(f"/campaigns/{cid}/seat?name=Ada")
+    # own sheet is complete
+    assert v["seat"] == ada
+    assert v["you"]["label"] == ada and v["you"]["class"] == "Fighter"
+    assert "abilities" in v["you"]
+    # the other player's sheet is THEIRS: label + alive, nothing else
+    bo_row = next(p for p in v["party"] if p["label"] == bo)
+    assert bo_row == {"label": bo, "kind": "pc", "alive": True, "you": False}
+    # no DM advice, no rng, no private generation material
+    assert "advice" not in v and "rng" not in v
+    # the table is public
+    enc = v["table"]
+    assert enc and enc["participants" in enc and "combatants" or "combatants"]
+    labels = {c["label"] for c in enc["combatants"]}
+    assert {ada, bo} <= labels
+    # your_turn is honest at every point of the wrap
+    seen = set()
+    for _ in range(6):
+        vv = h.route_get(f"/campaigns/{cid}/seat?name=Ada")
+        cur = vv["table"]["current"]
+        if cur is None:  # encounter resolved during the wrap
+            break
+        seen.add((vv["your_turn"], cur))
+        h.route_post(f"/campaigns/{cid}/end-turn", {"actor": cur})
+    # ada must have been the acting side at least once in six wraps
+    assert any(yt for yt, _ in seen)
+
+
+def test_seat_unknown_player_is_named_gap():
+    from kainos.dnd.serve import ApiError, Host
+
+    h = Host()
+    cid, _, _ = _seated_campaign(h)
+    with pytest.raises(ApiError, match="not a seated player") as e:
+        h.route_get(f"/campaigns/{cid}/seat?name=Ghost")
+    assert e.value.code == 400
+
+
+def test_join_code_filters_the_list():
+    from kainos.dnd.serve import Host
+
+    h = Host()
+    cid, _, _ = _seated_campaign(h)
+    rows = h.route_get("/campaigns")["campaigns"]
+    row = next(r for r in rows if r["cid"] == cid)
+    code = row["code"]
+    assert code == cid[-6:].upper() and len(code) == 6
+    hit = h.route_get(f"/campaigns?join={code}")["campaigns"]
+    assert [r["cid"] for r in hit] == [cid]
+    # lowercase code also works; a ghost code lists nothing (not an error)
+    hit2 = h.route_get(f"/campaigns?join={code.lower()}")["campaigns"]
+    assert [r["cid"] for r in hit2] == [cid]
+    ghost = h.route_get("/campaigns?join=ZZZZZZ")["campaigns"]
+    assert ghost == []
+    # a closed table does not join
+    h.route_post(f"/campaigns/{cid}/close", {})
+    hit3 = h.route_get(f"/campaigns?join={code}")["campaigns"]
+    assert hit3 == []

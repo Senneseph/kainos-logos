@@ -90,7 +90,9 @@ class DndModule(Module):
                 {"name": "open_campaign", "relation": "campaign_opened",
                  "description": "Payload {campaign:{name, edition, seed, pcs?[]}; open (or idempotently reopen) a content-addressed campaign."},
                 {"name": "list_campaigns", "relation": "campaign_list",
-                 "description": "Payload {}; list the open campaigns (cid, name, edition, seed, state, ops, round) — the PWA's home screen. No world internals."},
+                 "description": "Payload {join?}; list campaigns (open + closed), optionally filtered by a TABLE CODE (the last six cid chars, case-insensitive) — the PWA's home join flow. No world internals."},
+                {"name": "seat_view", "relation": "seat_view",
+                 "description": "Payload {campaign, seat}; the declared sight of ONE player: their own sheet, the public table (combatants, HP, turn order, round), and your_turn. Hidden from them: other players' classes, DM advice, the RNG."},
                 {"name": "state", "relation": "campaign_state",
                  "description": "Payload {campaign}; the declared DM screen (party, live encounter snapshot, history tail, advice). Never the campaign RNG or private NPC generation material."},
                 {"name": "add_pc", "relation": "pc_added",
@@ -312,7 +314,15 @@ class DndModule(Module):
                 "round": c.encounter.round if c.encounter else None,
                 "status": c.encounter.status if c.encounter else None,
                 "pcs": [p.label for p in c.pcs],
+                "code": self.table_code(c.cid),
             } for c in self._campaigns.values()]
+            join = str(payload.get("join") or "").strip()
+            if join:
+                # exact table code, case-insensitive; a join is about
+                # SITTING DOWN, so closed tables are noise
+                want = join.upper()
+                rows = [r for r in rows
+                        if r["code"] == want and r["state"] == "open"]
             id_ = hashlib.sha256(
                 json.dumps(rows, sort_keys=True).encode()).hexdigest()[:12]
             return [Assertion(
@@ -343,6 +353,10 @@ class DndModule(Module):
 
     def _verb(self, camp: E.Campaign, capability: str, payload: dict[str, Any],
               board: Board) -> list[Assertion]:
+        if capability == "seat_view":
+            camp = self._campaign(payload, "seat_view")
+            return [self._respond(camp, capability, board,
+                                  self._seat(camp, payload))]
         if capability == "state":
             return [self._respond(camp, capability, board, camp.dm_brief())]
         if capability == "dm_brief":
@@ -398,6 +412,46 @@ class DndModule(Module):
         raise CapabilityGap(f"capability {capability!r} not handled")
 
     # ─ per-verb bodies ───────────────────────────────────────────────────
+
+    def table_code(self, cid: str) -> str:
+        """The human-joinable table code: the last six cid chars, upper."""
+        return cid[-6:].upper()
+
+    def _seat(self, camp: E.Campaign, payload: dict[str, Any]) -> dict[str, Any]:
+        seat = payload.get("seat")
+        pc = next((p for p in camp.pcs if p.label == seat), None)
+        if pc is None:
+            want = [p.label for p in camp.pcs]
+            raise CapabilityGap(
+                f"seat_view: {seat!r} is not a seated player; "
+                f"seated: {', '.join(want) if want else '(nobody)'}")
+        e = camp.encounter
+        party = []
+        for p in camp.pcs:
+            if p is pc:
+                party.append({**p.snap(), "you": True})
+            else:
+                # declared sight: the other player's sheet is THEIRS
+                party.append({"label": p.label, "kind": "pc",
+                              "alive": p.alive, "you": False})
+        view: dict[str, Any] = {
+            "seat": pc.label,
+            "you": pc.snap(),
+            "party": party,
+            "known_npc_count": len(camp.npcs),
+            "table": None,
+            "your_turn": False,
+        }
+        if e is not None:
+            view["table"] = {
+                "location": e.location, "time": e.time, "weather": e.weather,
+                "mood": e.mood, "round": e.round, "status": e.status,
+                "current": None if e.status else e.current,
+                "initiative": {l: e._actor(l).initiative for l in e.turn},
+                "combatants": [a.snap() for a in [*e.pcs, *e.npcs]],
+            }
+            view["your_turn"] = (e.status is None and e.current == pc.label)
+        return view
 
     def _open(self, payload: dict[str, Any], board: Board) -> Assertion:
         spec = payload.get("campaign") or {}

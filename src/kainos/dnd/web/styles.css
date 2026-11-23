@@ -118,3 +118,47 @@ button.primary { width: 100%; margin-top: 10px; background: var(--gold); color: 
 
 .ft { text-align: center; color: var(--muted); font-size: 0.8em; padding: 16px 0 4px; }
 .combat h2 { color: var(--gold); }
+
+/* ── party seats (declared sight) ─────────────────────────────────────── */
+.chip {
+  display: inline-block; padding: .1rem .5rem; border-radius: .4rem;
+  background: #23252b; border: 1px solid #3a3d45; font-size: .78rem;
+  text-decoration: none; color: inherit;
+}
+a.chip:hover { border-color: #c9a86a; }
+.chip.code { font-weight: 700; letter-spacing: .12em; color: #c9a86a; }
+.tag.share { display: flex; align-items: center; gap: .35rem; }
+.turn {
+  margin: .5rem 1rem 0; padding: .55rem; border-radius: .6rem; text-align: center;
+  background: #2a2416; border: 1px solid #c9a86a; color: #c9a86a; font-weight: 700;
+}
+.turn.over { background: #1c231c; border-color: #5a8a5a; color: #9cc99c; }
+.you-card { border-color: #c9a86a; }
+.ability-row { display: flex; gap: .3rem; margin-top: .6rem; flex-wrap: wrap; }
+.ability {
+  flex: 1 1 2.2rem; text-align: center; background: #23252b;
+  border: 1px solid #3a3d45; border-radius: .5rem; padding: .35rem .2rem;
+}
+.ability b { display: block; font-size: 1.05rem; }
+.ability span { font-size: .6rem; color: #8a8d95; text-transform: uppercase; }
+.combatant {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: .6rem; padding: .35rem .5rem; border-radius: .5rem; margin-top: .3rem;
+}
+.combatant.you { background: #2a2416; }
+.combatant.acting { border: 1px solid #c9a86a; }
+.cc-name { font-size: .9rem; }
+.dice-row { display: flex; gap: .35rem; flex-wrap: wrap; }
+.dice-btn {
+  flex: 1 1 2.6rem; padding: .55rem 0; font-weight: 700; border-radius: .5rem;
+  border: 1px solid #3a3d45; background: #26282e; color: inherit;
+}
+.dice-btn:active { border-color: #c9a86a; }
+.dice-out { margin-top: .5rem; min-height: 1.4rem; }
+.join-row { margin-top: .6rem; }
+.join-pcs { margin-top: .3rem; display: flex; gap: .35rem; flex-wrap: wrap; }
+.join-row .chip { font-weight: 600; }
+.prow { padding: .3rem 0; display: flex; align-items: center; gap: .45rem; }
+.dot { width: .55rem; height: .55rem; border-radius: 50%; display: inline-block; }
+.dot.alive { background: #7fbf7f; }
+.dot.down { background: #666; }

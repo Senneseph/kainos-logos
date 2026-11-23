@@ -68,6 +68,15 @@ async function viewTable() {
       <div id="open-err" class="err"></div>
     </section>
     <section class="card">
+      <h2>Join a table</h2>
+      <div class="row">
+        <input id="f-join" class="grow" placeholder="table code" maxlength="6"
+               style="text-transform:uppercase">
+        <button class="primary" id="join-btn">sit down</button>
+      </div>
+      <div id="join-out"></div>
+    </section>
+    <section class="card">
       <h2>Live tables</h2>
       <div id="camps">loading…</div>
     </section>
@@ -130,6 +139,30 @@ async function viewTable() {
     }
   }
   window._refreshCamps = refreshCamps;
+
+  document.getElementById("join-btn").onclick = async () => {
+    const code = document.getElementById("f-join").value.trim();
+    const out = document.getElementById("join-out");
+    if (!code) { out.innerHTML = `<div class="muted">a code is the last six
+      characters of a table id (shown on the DM screen).</div>`; return; }
+    out.innerHTML = `<div class="muted">looking…</div>`;
+    try {
+      const { campaigns } = await call(`/campaigns?join=${encodeURIComponent(code)}`);
+      if (!campaigns.length) {
+        out.innerHTML = `<div class="muted">no open table with that code.</div>`;
+        return;
+      }
+      out.innerHTML = campaigns.map((c) => `
+        <div class="join-row">
+          <div><b>${esc(c.name)}</b> <span class="muted">${esc(c.edition)} ·
+            code ${esc(c.code)}</span>
+          </div>
+          <div class="join-pcs">${c.pcs.map((pc) =>
+            `<a class="chip" href="#/seat/${esc(c.cid)}/${encodeURIComponent(pc)}">${esc(pc)}</a>`
+          ).join("")}</div>
+        </div>`).join("");
+    } catch (e) { out.innerHTML = `<div class="err">${msg(e)}</div>`; }
+  };
 }
 
 const CLASS_OPTIONS = ["Barbarian","Bard","Cleric","Druid","Fighter","Monk",
@@ -153,6 +186,7 @@ async function fillEditions(sel) {
 async function viewCampaign(cid) {
   const brief = await call(`/campaigns/${cid}`);
   const info = brief.campaign_info;
+  const tcode = cid.slice(-6).toUpperCase();
   const enc = brief.encounter;
   const inCombat = !!enc && enc.status !== "none";
 
@@ -163,6 +197,9 @@ async function viewCampaign(cid) {
           <div class="logo"><a href="#/" class="back">‹</a> <b>${esc(info.name)}</b></div>
           <div class="tag">${esc(info.edition)} · seed ${esc(info.seed)} · ${esc(info.state)}
             ${info.outcome ? " · " + esc(info.outcome) : ""}</div>
+          <div class="tag share">party joins with code
+            <span class="chip code">${esc(tcode)}</span>
+          </div>
         </div>
         <button class="ghost sm" id="close-btn">⏻ close</button>
       </div>
@@ -455,14 +492,94 @@ function escLine(s) {
 }
 const MOODS = ["calm","wonder","tension","danger","melancholy","eerie","triumph"];
 
+// ── the player's seat (declared sight: own sheet, public table, turn) ──
+async function viewSeat(cid, seat) {
+  const v = await call(`/campaigns/${cid}/seat?name=${encodeURIComponent(seat)}`);
+  const t = v.table;
+  const you = v.you;
+  const ab = you.abilities || {};
+  const AB_ORDER = ["strength","dexterity","constitution","intelligence","wisdom","charisma"];
+  const mod = (n) => { const m = Math.floor((n - 10) / 2); return (m >= 0 ? "+" : "") + m; };
+  $app.innerHTML = `
+    <header class="hd">
+      <a class="back" href="#/">‹</a>
+      <div>
+        <b class="logo">seat: ${esc(v.seat)}</b>
+        <div class="tag">code <span class="chip">${esc(cid.slice(-6).toUpperCase())}</span></div>
+      </div>
+    </header>
+    ${v.your_turn ? `<div class="turn">⚄ — it's your turn —</div>` : ""}
+    <section class="card you-card">
+      <h2>${esc(you.label)}
+        <span class="muted">${esc(you.class || "")} ${you.level || ""}
+          ${esc(you.race || "")}</span></h2>
+      ${bar(you.hp, you.max_hp)}
+      <div class="muted">AC ${you.ac}</div>
+      <div class="ability-row">
+        ${AB_ORDER.map((a) => `<div class="ability"><b>${ab[a] ?? "—"}</b>
+          <span>${a.slice(0, 4)}</span></div>`).join("")}
+      </div>
+    </section>
+    ${t ? `
+    <section class="card">
+      <h2>${esc(t.location)} <span class="muted">· ${esc(t.time)}</span></h2>
+      ${t.status
+        ? `<div class="turn over">${esc(t.status) === "victory" ? "victory" : esc(t.status)}</div>`
+        : `<div class="muted">round ${t.round} — acting: ${esc(t.current)}</div>`}
+      ${t.combatants.map((a) => `
+        <div class="combatant ${a.label === you.label ? "you" : ""}
+          ${a.label === t.current ? "acting" : ""}">
+          <span class="cc-name">${a.kind === "pc" ? "◆" : "✦"} ${esc(a.label)}
+            ${!a.alive ? " <span class='muted'>(down)</span>" : ""}</span>
+          ${a.alive ? bar(a.hp, a.max_hp) : ""}
+        </div>`).join("")}
+    </section>
+    <section class="card">
+      <h2>Dice</h2>
+      <div class="dice-row">
+        ${["d4","d6","d8","d10","d12","d20","d100"].map((d) =>
+          `<button class="dice-btn" data-d="${d}">${esc(d)}</button>`).join("")}
+      </div>
+      <div id="dice-out" class="muted">rolls come back from the table, not the phone</div>
+    </section>`
+    : `<section class="card"><div class="muted">no encounter live —
+      the DM will call one.</div></section>`}
+    <section class="card">
+      <h2>The party</h2>
+      ${v.party.map((p) => `
+        <div class="prow">${p.you ? "<b>" : ""}${esc(p.label)}
+        ${p.you ? "</b>" : ""}
+        <span class="dot ${p.alive ? "alive" : "down"}"></span>
+        ${p.alive ? "" : " <span class='muted'>(down)</span>"}</div>`).join("")}
+    </section>`;
+  if (t) {
+    document.querySelectorAll(".dice-btn").forEach((b) => {
+      b.onclick = async () => {
+        const out = document.getElementById("dice-out");
+        try {
+          const d = await call(`/campaigns/${cid}/dice`, "POST", { expr: b.dataset.d });
+          out.innerHTML = `<b>${esc(b.dataset.d)}: ${esc(d.rolls.join(" + "))}
+            = ${d.total ?? ""}</b>`;
+        } catch (e) { out.innerHTML = `<div class="err">${msg(e)}</div>`; }
+      };
+    });
+  }
+}
+
 // ── router ───────────────────────────────────────────────────────────────
 function route() {
   const h = location.hash || "#/";
   const table = h.match(/^#\/table\/([^/]+)\/npc\/(.+)$/);
   const t = h.match(/^#\/table\/([^/]+)$/);
   const sec = h.match(/^#\/rules\/section\/(.+)$/);
+  const seat = h.match(/^#\/seat\/([^/]+)\/([^/]+)$/);
   if (sec) return viewRuleSection(decodeURIComponent(sec[1]));
   if (h.startsWith("#/rules")) return viewRules();
+  if (seat) return viewSeat(decodeURIComponent(seat[1]),
+                            decodeURIComponent(seat[2])).catch((e) => {
+    $app.innerHTML = `<header class="hd"><a class="back" href="#/">‹</a> <b class="logo">seat</b></header>
+      <section class="card"><div class="err">${msg(e)}</div></section>`;
+  });
   if (t) return viewCampaign(decodeURIComponent(t[1])).catch((e) => {
     $app.innerHTML = `<header class="hd"><a class="back" href="#/">‹</a> <b class="logo">table</b></header>
       <section class="card"><div class="err">${msg(e)}</div></section>`;

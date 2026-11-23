@@ -34,7 +34,11 @@ product.
 | GET | `/editions` | — | the 9-edition rule map (+ `pack_data` flag per edition) |
 | POST | `/campaigns` | `{name, edition, seed?, pcs?[]}` | the opened campaign (cid) |
 | GET | `/campaigns` | — | the list of open campaigns (the PWA home screen) |
+| GET | `/campaigns` | — | the campaign list (the PWA home screen) |
+| GET | `/campaigns?join=CODE` | — (query) | the join flow: open campaigns with that table code (last six cid chars; closed tables never join) |
 | GET | `/campaigns/<cid>` | — | the DM screen (the brief) |
+| GET | `/campaigns/<cid>` | — | the DM screen (the brief) |
+| GET | `/campaigns/<cid>/seat?name=…` | — | one player's **declared sight**: own full sheet, the public table (combatants, HP, turn, round), `your_turn`. Hidden from them: other players' classes, DM advice, the RNG |
 | POST | `/campaigns/<cid>/pcs` | `{name, class?, level?, race?, abilities?}` | the seated player |
 | POST | `/campaigns/<cid>/npcs` | `{cr?, kind?, name?, count?}` | generated NPCs (pack-derived, cited) |
 | GET | `/campaigns/<cid>/npcs/<label>` | — | the NPC sheet (stats + personality + source) |

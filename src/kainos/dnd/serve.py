@@ -23,7 +23,7 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse, urlsplit
+from urllib.parse import parse_qs, unquote, urlparse, urlsplit
 
 from kainos.module.base import CapabilityGap
 
@@ -141,6 +141,7 @@ class Host:
     def route_get(self, raw_path: str) -> dict:
         split = urlsplit(raw_path)
         path = split.path.rstrip("/")
+        q = parse_qs(split.query)
         if path == "/rules":
             return self.route_rules(split.query)
         if path == "/health":
@@ -165,8 +166,14 @@ class Host:
             if len(parts) == 4 and parts[2] == "npcs":
                 return self._trigger("npc_sheet",
                                      {"campaign": cid, "npc": unquote(parts[3])})
-        if path == "/campaigns":  # alone -> the open-campaigns list
-            return self._trigger("list_campaigns", {})
+            if len(parts) == 3 and parts[2] == "seat":
+                name = (q.get("name") or [""])[0]
+                return self._trigger("seat_view",
+                                     {"campaign": cid, "seat": name})
+        if path == "/campaigns":  # alone -> the campaigns list (join=CODE
+            join = (q.get("join") or [""])[0]  # filters to that table's
+            return self._trigger("list_campaigns",  # open campaign, if any)
+                                 {"join": join})
         rel = "" if path in ("", "/") else path.lstrip("/")
         asset = _static_file(rel) if rel else _static_file("index.html")
         if asset is not None:

@@ -160,6 +160,19 @@ def test_e2e_full_session_and_restart(tmp_path: Path) -> None:
             # the table still rolls after a restart
             d = srv2.post(f"/campaigns/{cid}/dice", {"expr": "d20"})
             assert d["rolls"]
+
+            # ── a player joins over the wire and sees their sight ──────
+            row = srv2.get("/campaigns")["campaigns"][0]
+            code = row["code"]
+            hit = srv2.get(f"/campaigns?join={code.lower()}")["campaigns"]
+            assert [x["cid"] for x in hit] == [cid]
+            seat = srv2.get(f"/campaigns/{cid}/seat?name=Ozric")
+            assert seat["seat"] == "Ozric"
+            assert "class" in seat["you"]
+            ghost_seat = srv2.get(f"/campaigns/{cid}/seat?name=Ghost")
+            assert "error" in ghost_seat
+            ghost_join = srv2.get("/campaigns?join=ZZZZZZ")["campaigns"]
+            assert ghost_join == []
         finally:
             srv2.stop()
     finally:
