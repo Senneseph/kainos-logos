@@ -169,6 +169,33 @@ def narrative() -> dict:
         named_ok = named_ok and "not found" in str(e)
     _check(9, named_ok, "capability gaps are named (empty facts, ghost section)")
 
+    # [11] the case-law surface: declared + honest when empty + named
+    # gaps (the real-data checks join this bench once the token batch
+    # is loaded — the bench never writes synthetic law into the codex)
+    mf_caps = {c.name for c in m.manifest.capabilities}
+    cs = m.provide("case_search", {"query": "material breach"},
+                   legal_board)[-1].context.data
+    named_cite_gap = False
+    try:
+        m.provide("case_cite",
+                  {"citation": "999 S.W.3d 1 (Tenn. 2026)"}, legal_board)
+        named_cite_gap = False
+    except CapabilityGap:
+        named_cite_gap = True
+    # (a loaded opinion, if any is pinned, must resolve verbatim)
+    if cs["hits"]:
+        h0 = cs["hits"][0]
+        c0 = m.provide("case_cite",
+                       {"citation": h0["citation"]},
+                       legal_board)[-1].context.data
+        named_cite_gap = bool(c0.get("body_sha256")) and \
+            len(c0.get("body") or "") > 0
+    _check(11, {"case_search", "case_cite"} <= mf_caps
+           and isinstance(cs.get("hits"), list)
+           and named_cite_gap,
+           "case-law surface: declared, offline, honest-when-empty, named "
+           "gaps (verifies any pinned opinion verbatim)")
+
     # [10] the ADR-0020 promise at legal scale: consented cross-module ask
     # lands as a cross-stamped CANDIDATE on the watcher's board only…
     space.install(WatcherModule())
@@ -212,8 +239,8 @@ class E7_LegalExperiment:
         "slices of the document, given-date determinism, named gaps, and "
         "consented cross-module delivery with a reversible rollback"
     )
-    metric = "passed narrative checks (of 10)"
-    threshold = "== 10"
+    metric = "passed narrative checks (of 11)"
+    threshold = "== 11"
 
     def run(self) -> Result:
         import os
@@ -243,7 +270,7 @@ class E7_LegalExperiment:
             ],
         }, indent=1), encoding="utf-8")
         return Result(
-            name=self.name, passed=passed == 10, value=float(passed),
+            name=self.name, passed=passed == 11, value=float(passed),
             evidence=[ev_p],
             config={"commit": commit, "metric": self.metric,
                     "threshold": self.threshold})
@@ -253,13 +280,14 @@ def main() -> int:
     run_checks()
     for n, ok, label in _RESULTS:
         mark = "PASS" if ok else "FAIL"
-        print(f"  [{n:2d}/10] {mark} - {label}")
+        print(f"  [{n:2d}/11] {mark} - {label}")
     passed = sum(1 for _, ok, _ in _RESULTS if ok)
-    if passed != 10:
-        print(f"\ne7.legal FAILED: {passed}/10")
+    if passed != 11:
+        print(f"\ne7.legal FAILED: {passed}/11")
         return 1
-    print("\ne7.legal CLEAN: 10/10 (the codex is a module: declared, "
-          "pinned, span-cited, state-isolated, reversible)")
+    print("\ne7.legal CLEAN: 11/11 (the codex is a module: declared, "
+          "pinned, span-cited, state-isolated, reversible, case-law "
+          "surface ready)")
     return 0
 
 

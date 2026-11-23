@@ -96,6 +96,17 @@ class LegalDoomModule(Module):
              "description": "Payload {doc, dates}; actionable deadlines "
                             "computed deterministically from the contract "
                             "terms + GIVEN dates (no wall clock)."},
+            # ── case-law layer (pinned opinions; token-gated ingest) ──
+            {"name": "case_search", "relation": "case_hits",
+             "description": "Payload {query, limit?}; offline FTS over the "
+                            "pinned opinion sections (jurisdiction "
+                            "'caselaw'). Hits carry citation + verbatim "
+                            "snippet. 0 hits is an honest answer."},
+            {"name": "case_cite", "relation": "case_quote",
+             "description": "Payload {citation, quote?}; one pinned "
+                            "opinion verbatim (+ sha256); with quote, "
+                            "the span-locked proof (the citation redline "
+                            "extends to case law)."},
         ],
         "ingests": [
             # the document lane is a declared ingest kind too (Space can
@@ -223,6 +234,10 @@ class LegalDoomModule(Module):
             return out
         if capability == "contract_deadlines":
             return self._deadlines(le, payload)
+        if capability == "case_search":
+            return self._case_search(le, payload)
+        if capability == "case_cite":
+            return self._case_cite(le, payload)
         raise CapabilityGap(f"legal: no body for {capability!r}")
 
     def _ask(self, le: ModuleType, payload: dict) -> dict:
@@ -312,6 +327,50 @@ class LegalDoomModule(Module):
         out = contract_deadlines(store, doc, dates).to_dict()
         out["pin"] = self._pin
         return out
+
+    def _case_search(self, le: ModuleType, payload: dict) -> dict:
+        from leddom.ingest import caselaw  # type: ignore[import-not-found]
+
+        q = (payload.get("query") or "").strip()
+        if not q:
+            raise CapabilityGap("legal: case_search needs {query}")
+        store = self._store_handle()
+        lim = int(payload.get("limit") or 10)
+        hits = caselaw.search_opinions(store, q, limit=min(lim, 25))
+        return {
+            "query": q,
+            "hits": [
+                {"id": h.get("id"), "citation": h.get("citation"),
+                 "title": h.get("title"), "snippet": h.get("snippet"),
+                 "jurisdiction": h.get("jurisdiction")}
+                for h in hits
+            ],
+            "note": "offline FTS over the pinned opinions; 0 hits is an "
+                    "honest answer (nothing matching is loaded)",
+            "pin": self._pin,
+        }
+
+    def _case_cite(self, le: ModuleType, payload: dict) -> dict:
+        from leddom.ingest import caselaw  # type: ignore[import-not-found]
+        from leddom.ingest.caselaw import (  # type: ignore[import-not-found]
+            CaselawError,
+        )
+
+        citation = (payload.get("citation") or "").strip()
+        if not citation:
+            raise CapabilityGap("legal: case_cite needs {citation[, quote]}")
+        store = self._store_handle()
+        try:
+            if payload.get("quote"):
+                r = caselaw.cite_span(store, citation,
+                                      str(payload["quote"]))
+                r["pin"] = self._pin
+                return r
+            r = caselaw.get_opinion(store, citation)
+        except CaselawError as e:
+            raise CapabilityGap(f"legal: {e}")
+        r["pin"] = self._pin
+        return r
 
     # -- response shaping ---------------------------------------------------
     def _respond(self, cap, board: Board, data: dict) -> Assertion:

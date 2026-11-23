@@ -34,7 +34,7 @@ def test_manifest_shape():
     names = [c.name for c in mf.capabilities]
     assert names == ["ask", "citations", "verticals", "coverage",
                      "ingest_contract", "contract_terms",
-                     "contract_deadlines"]
+                     "contract_deadlines", "case_search", "case_cite"]
     assert mf.ingests[0].kind == "contract"
     assert mf.ingests[0].trust == "untrusted"  # private docs are untrusted
     assert mf.license in {"MIT", "Apache-2.0"}

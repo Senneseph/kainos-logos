@@ -962,12 +962,16 @@ adapter, not a port — `leddom.reason.consult` stays the single home for
 every answer, and the module *declares* it.
 
 **Decision.** `kainos.legal` exposes `LegalDoomModule`, `module_id
-"legal"`, with seven declared capabilities: `ask` (facts or wizard
+"legal"`, with nine declared capabilities: `ask` (facts or wizard
 answers → the cited memo, oracles, versions, conflicts), `citations`
 (one pinned section verbatim + sha256), `verticals`, `coverage` (the
 completeness gate, honest about gaps), and the private-document lane
 (`ingest_contract` as a declared **untrusted** ingest kind,
-`contract_terms`, `contract_deadlines` — given-date, no wall clock).
+`contract_terms`, `contract_deadlines` — given-date, no wall clock),
+and the case-law surface (`case_search` / `case_cite` — offline over
+the pinned opinions; the token-gated ingest itself is a leddom CLI
+operation, deliberately NOT a module capability, because a host
+should not be able to push opinion text into the codex).
 The artifacts layer (`kainos.legal.artifacts`) resolves the codex pin
 (`LEGAL_DOOM_HOME`, `LEDDBOM_DB`) once per process; the pin rides the
 private board and *every* response. A missing checkout/store is a named
@@ -981,11 +985,17 @@ anything — the LLM boundary (if ever attached) sees only public,
 already-cited material. Cross-module consumers may receive what consent
 grants them, as cross-stamped `candidate` facts, and roll the module
 back exactly as ADR-0020 D5 requires.
-- **Gates:** bench `e7.legal` 10/10 (pin, verticals, the owner's own TN
+- **Gates:** bench `e7.legal` 11/11 (pin, verticals, the owner's own TN
   and FL goldens through the module, the state-isolation redline at
   the module boundary — no T.C.A. cite in an FL memo — verbatim
   citations with sha256, the private-doc lane with verbatim term
   quotes + given-date deadlines, byte-identical re-memos, named gaps,
-  and the watcher/rollback check); `tests/test_module_legal.py`
-  (13 pins, P3.01 skip when the codex is unreachable); the runner
-  gains `e7.legal`.
+  the case-law surface (declared, honest-when-empty, named gaps;
+  verifies any pinned opinion verbatim), and the watcher/rollback
+  check); `tests/test_module_legal.py` (13 pins, P3.01 skip when the
+  codex is unreachable); the runner gains `e7.legal`.
+- **A1 addendum (same day):** the case-law layer (`leddom.ingest.caselaw`,
+  legal-doom `a1f223a`) lands its read surface here; the write path
+  (fetch + load) stays in leddom under the CourtListener token gate
+  (ops/caselaw-token.md) — the platform can READ case law, only the
+  owner's CLI can PIN it.
