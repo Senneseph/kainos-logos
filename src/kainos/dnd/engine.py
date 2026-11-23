@@ -546,6 +546,7 @@ class Campaign:
             "party": [p.snap() for p in self.pcs],
             "encounter": e.snap() if e else None,
             "known_npc_count": len(self.npcs),
+            "npcs": list(self.npcs),
             "history_tail": self.history[-6:],
             "advice": self._advice(),
         }

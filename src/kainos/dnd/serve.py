@@ -18,12 +18,39 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import unquote, urlparse, urlsplit
 
 from kainos.module.base import CapabilityGap
+
+_WEB = Path(__file__).resolve().parents[2] / "kainos" / "dnd" / "web"
+_MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+    ".wav": "audio/wav",
+    ".md": "text/markdown; charset=utf-8",
+}
+
+
+def _static_file(rel: str) -> tuple[bytes, str] | None:
+    """One file from web/ (no traversal): (bytes, content-type) or None."""
+    if rel and not re.fullmatch(r"[A-Za-z0-9._/-]+", rel) or ".." in rel:
+        return None
+    if not rel:
+        return None
+    path = (_WEB / rel).resolve()
+    if not path.is_relative_to(_WEB.resolve()) or not path.is_file():
+        return None
+    return path.read_bytes(), _MIME.get(path.suffix, "application/octet-stream")
 
 from . import llm as LLM
 from .data import DATA
@@ -108,10 +135,16 @@ class Host:
         if parts[0] == "campaigns" and len(parts) >= 2:
             cid = parts[1]
             if len(parts) == 2:
-                return self._trigger("dm_brief", {"campaign": cid})
+                return self._trigger("state", {"campaign": cid})
             if len(parts) == 4 and parts[2] == "npcs":
                 return self._trigger("npc_sheet",
                                      {"campaign": cid, "npc": unquote(parts[3])})
+        if path == "/campaigns":  # alone -> the open-campaigns list
+            return self._trigger("list_campaigns", {})
+        rel = "" if path in ("", "/") else path.lstrip("/")
+        asset = _static_file(rel) if rel else _static_file("index.html")
+        if asset is not None:
+            return {"__static__": asset}
         raise ApiError(404, f"no GET {path}")
 
     def route_post(self, path: str, body: dict) -> dict:
@@ -218,7 +251,23 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"ok": True})
 
     def do_GET(self) -> None:
-        self._safe(lambda: Handler.host.route_get(self.path))
+        try:
+            out = Handler.host.route_get(self.path)
+        except ApiError as e:
+            return self._send(e.code, {"error": e.msg})
+        except Exception as e:  # noqa: BLE001 - loud + typed 500
+            return self._send(500, {"error": f"{type(e).__name__}: {e}"})
+        if "__static__" in out:
+            body, ctype = out["__static__"]
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            if ctype.startswith("text/html"):
+                self.send_header("Service-Worker-Allowed", "/")
+            self.end_headers()
+            self.wfile.write(body)
+        else:
+            self._send(200, out)
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path.rstrip("/")

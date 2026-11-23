@@ -421,7 +421,6 @@ class E7_DndExperiment:
     threshold = "== 15"
 
     def run(self) -> Result:
-        import hashlib
         import os
 
         from kainos.harness.paths import default_results_dir

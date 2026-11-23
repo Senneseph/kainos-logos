@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from functools import cache
 from pathlib import Path
 
@@ -23,9 +24,22 @@ from .editions import (
     playable_data_available,
 )
 
-PACK_DIR = Path(__file__).resolve().parents[3] / "data" / "dnd" / "open5e"
-if not PACK_DIR.exists():  # src/ checkout layout (repo root two levels up)
-    PACK_DIR = Path(__file__).resolve().parents[4] / "data" / "dnd" / "open5e"
+
+def _dnd_root() -> Path:
+    """The data/dnd root: KAINOS_DND_DATA env (container/product installs)
+    > repo checkout (src/ layout) > installed-in-src layout."""
+    env = os.environ.get("KAINOS_DND_DATA")
+    if env:
+        return Path(env)
+    for n in (3, 4):  # site-packages vs src/ checkout layouts
+        cand = Path(__file__).resolve().parents[n] / "data" / "dnd"
+        if cand.exists():
+            return cand
+    raise RuntimeError(
+        "data/dnd not found — set KAINOS_DND_DATA=/path/to/data/dnd")
+
+
+PACK_DIR = _dnd_root() / "open5e"
 
 
 def pack_dir() -> Path:
@@ -89,6 +103,27 @@ def _src(item: dict | None) -> str:
     return item.get("document__title") or "?"
 
 
+def _cr_norm(v: object) -> float | None:
+    """Normalize a Challenge Rating: 0.25 / 2 / "1/4" / "2" -> float, else
+    None. The pack stores floats (open5e API); D&D players think in
+    fractions, so the surface accepts both and they compare equal."""
+    if v is None:
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    s = str(v).strip()
+    if "/" in s:
+        a, _, b = s.partition("/")
+        try:
+            return float(a) / float(b)
+        except ValueError:
+            return None
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
 class DndData:
     """Typed, citation-bearing access to the pack.
 
@@ -101,11 +136,14 @@ class DndData:
         self._pack = pack or PACK_DIR
 
     # monsters
-    def monsters(self, cr: float | None = None, kind: str | None = None,
+    def monsters(self, cr: float | str | None = None, kind: str | None = None,
                  limit: int = 24) -> list[dict]:
         out = _load("monsters")
         if cr is not None:
-            out = [m for m in out if m.get("cr") == cr]
+            want = _cr_norm(cr)
+            if want is None:
+                return []  # unparseable CR: match nothing, never everything
+            out = [m for m in out if _cr_norm(m.get("cr")) == want]
         if kind:
             out = [m for m in out if (m.get("type") or "").lower() == kind.lower()]
         return out[:limit]
@@ -113,11 +151,9 @@ class DndData:
     def monster(self, name: str) -> dict | None:
         return _by_name("monsters").get(name.strip())
 
-    def monster_names(self, cr: float | None = None) -> list[str]:
-        out = _load("monsters")
-        if cr is not None:
-            out = [m for m in out if m.get("cr") == cr]
-        return [m["name"] for m in out if m.get("name")]
+    def monster_names(self, cr: float | str | None = None) -> list[str]:
+        return [m["name"] for m in self.monsters(cr=cr, limit=10**6)
+                if m.get("name")]
 
     # spells
     def spells(self, level: int | None = None, school: str | None = None,

@@ -17,7 +17,14 @@ PYTHONPATH=src python -m kainos.dnd.serve --port 8788
 A campaign is **content-addressed**: the same `{name, edition, seed}`
 always yields the same campaign id (`dnd-<12 hex>`), and re-opening it is
 idempotent. All state is per-campaign and in-process; `close` files the
-record and drops the world.
+record and drops the world. CRs are accepted in player notation
+(`"1/4"`, `"2"`) **or** floats (`0.25`) — the module normalizes both to
+the pack's float CRs.
+
+The same process also serves the **PWA shell** (`GET /`, `/sw.js`,
+`/manifest.json`, `/icons/*`, `docs/deploy.md`): the installable UI is a
+pure JSON client of these endpoints and knows no rules — the API is the
+product.
 
 ## Endpoints
 
@@ -26,6 +33,7 @@ record and drops the world.
 | GET | `/health` | — | pack inventory + LLM probe |
 | GET | `/editions` | — | the 9-edition rule map (+ `pack_data` flag per edition) |
 | POST | `/campaigns` | `{name, edition, seed?, pcs?[]}` | the opened campaign (cid) |
+| GET | `/campaigns` | — | the list of open campaigns (the PWA home screen) |
 | GET | `/campaigns/<cid>` | — | the DM screen (the brief) |
 | POST | `/campaigns/<cid>/pcs` | `{name, class?, level?, race?, abilities?}` | the seated player |
 | POST | `/campaigns/<cid>/npcs` | `{cr?, kind?, name?, count?}` | generated NPCs (pack-derived, cited) |
@@ -39,6 +47,7 @@ record and drops the world.
 | POST | `/campaigns/<cid>/dm-voice` | `{llm?}` | DM-voice paragraph + the brief |
 | POST | `/campaigns/<cid>/close` | — | the campaign record (outcome, census, ops) |
 | GET | `/rules?q=…[&limit=n]` | — (query string) | ranked verbatim rulebook spans (SRD 5.2.1) |
+| GET | `/` `/app.js` `/sw.js` … | — | the PWA shell (same origin; installable; `docs/deploy.md`) |
 | GET | `/rules?section=…` | — (query string) | one exact section, verbatim + span + sha256 |
 
 Errors are `400 {"error": "<named capability gap>"}` (the module's own
@@ -108,7 +117,7 @@ curl -s $B/campaigns/$CID/close -X POST
 
 ## The capability map (module ↔ API)
 
-The API is a thin router over the module's **declared capabilities** (the
+The API is a thin router over the module's **declared capabilities** — the
 manifest is the contract; the host carries no table logic):
 
 | API | Capability | Board relation |
@@ -124,7 +133,9 @@ manifest is the contract; the host carries no table logic):
 | POST /dice | `roll_dice` | `dice_rolled` |
 | POST /scene | `scene` | `scene_card` |
 | POST /music | `music` | `music_card` |
+| GET /campaigns | `list_campaigns` | `campaign_list` |
 | POST /close | `close_campaign` | `campaign_closed` (+ established `campaign_record` on the module board) |
+| GET /rules | `rule_lookup` | `rule_cited` |
 
 Between *modules* (not for the API host), the same capabilities are exposed
 through the Space's consent mediation: a requester module is granted `dnd`,

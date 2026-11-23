@@ -14,12 +14,25 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-_PACK = Path(__file__).resolve().parents[3] / "data" / "dnd" / "srd521"
+
+def _pack() -> Path:
+    env = os.environ.get("KAINOS_DND_DATA")
+    if env:
+        return Path(env) / "srd521"
+    for n in (3, 4):
+        cand = Path(__file__).resolve().parents[n] / "data" / "dnd" / "srd521"
+        if cand.exists():
+            return cand
+    raise RulesPackError("srd521 pack not found — set KAINOS_DND_DATA")
+
+
+_PACK = _pack()
 _FILE = "SRD_CC_v5.2.1.untouched.md"
 _TITLE_RE = re.compile(r"^# +\*\*(.+?)\*\*\s*$")
 _PLAIN_RE = re.compile(r"^# +(.+?)\s*$")

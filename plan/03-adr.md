@@ -802,3 +802,63 @@ check, a fresh module instance reproduces the exact citation — declared
 knowledge, not state).
 - **Gates:** `tests/test_module_dnd.py::test_rule_lookup_is_verbatim_and_
   pinned` + bench check 15; e7.dnd evidence re-pinned after this ADR.
+
+## ADR-0024: The table on the web — product image + PWA shell (the API is the product; the UI is a pure client)
+
+**Date:** 2026-11-22 · **Status:** accepted · **Track:** MODULES (M4)
+
+**Context.** The owner's direction: *"ideally we'd set this up on a website
+and have it be a PWA … what can we do to make this available now, and what
+would someone need to further develop it?"* The engine, module, and API had
+no visible surface: there was nothing to install and no single-command way
+to run it somewhere.
+
+**Decisions.**
+
+1. **One container, one port, zero services.** `deploy/Dockerfile` builds
+   the whole product (engine + module + API + PWA + both pinned data
+   packs) on the same pinned `python:3.12-slim` digest as the dev image.
+   The install step VERIFIES both data pins before the image can be called
+   built. Runtime needs: Docker only — no GPU, no API key, no database, no
+   network. `docker run --rm -p 8788:8788 kainos-table` →
+   `http://localhost:8788`.
+2. **The API is the product; the PWA is a pure client.** The same process
+   serves the JSON API and a same-origin shell (`src/kainos/dnd/web/`:
+   vanilla JS, manifest + service worker, installable). The client
+   **knows no rules and owns no state**: every number on screen is JSON
+   that came back; every button is a capability call. It even has no dice
+   parser — dice are strings you send the table. This keeps the UI
+   swappable (the owner's stated wish) without touching the module.
+3. **Service worker: shell offline, table live.** Cache-first for the
+   shell (the PWA opens cold/offline); the worker NEVER caches a table
+   response — a cached roll is a lie (`sw.js` says so in a comment).
+   "Offline" is declared honestly in the manifest: `webax.offline:
+   "shell-only"`.
+4. **`list_campaigns` is a declared capability** (relation
+   `campaign_list`), not a host-side peek at module memory: the PWA's home
+   screen asks the module the canonical way (15 declared capabilities now).
+5. **CRs travel in player notation.** The API accepts `"1/4"` as well as
+   `0.25` (`_cr_norm` in `data.py`); an unparseable CR matches nothing
+   (never everything). Pack data stays float-CRs; normalization lives at
+   the boundary.
+6. **The LLM's deployment posture is unchanged and named.** Optional,
+   local-only (Ollama-compatible), prose-only, reported at `/health`
+   (`llm: {up, host, model}`), every prose field stamped `prose_source`.
+   The product works identically with no model — that is the shipped
+   default.
+
+**Consequences.** (a) "make this available now" = two commands (build +
+run) — documented in `docs/deploy.md` alongside the developer's bill of
+materials (Python 3.12, git, Docker, ruff/mypy/pytest; AI coding agent
+optional, gates are the authority); (b) the PWA install path works over
+localhost/https; LAN-over-http loses only the service worker (shell still
+loads) — documented; (c) in-memory campaign worlds mean restarting the
+container folds the table (each closed campaign is persisted first; live
+worlds are scratch, like a game session at a real table) — stated, not
+hidden; (d) the WebAX block in `manifest.json` mirrors the legal-doom
+pattern (local services declared, empty `network.allowed`), keeping both
+products installable under the same meta-framework.
+- **Gates:** PWA shell served + content-types pinned by
+  `tests/test_module_dnd.py::test_pwa_shell_is_served`; `list_campaigns`
+  and CR-normalization pinned there too; ruff/mypy/pytest green; the
+  product image runs both data pins' verification at build time.

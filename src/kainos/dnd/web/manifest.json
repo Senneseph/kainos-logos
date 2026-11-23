@@ -1,0 +1,74 @@
+{
+  "name": "Kainos Table — the D&D module that is the DM",
+  "short_name": "Kainos Table",
+  "description": "A fully deterministic D&D table: campaigns, pack-cited NPCs, SRD 5.2.1 rulebook with verbatim span quotes, synthesized music. Local-only; plays with no model installed.",
+  "id": "kainos-table",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "webax": {
+    "publisher": "kainos.local",
+    "package_id": "kainos-table",
+    "version": "0.1.0",
+    "public_url": null,
+    "offline": "shell-only",
+    "distribute": {
+      "webtorrent": null,
+      "archive": "/pkg/kainos-table-v0.1.0.zip",
+      "repo": "local"
+    },
+    "services": [
+      {
+        "id": "dnd-table",
+        "kind": "local-http",
+        "url": "http://127.0.0.1:8788",
+        "status": "bound",
+        "description": "The deterministic D&D table (module board + JSON API). Campaigns are in-process working state — closing the table folds the worlds (records are promoted to the module board on close)."
+      },
+      {
+        "id": "ollama",
+        "kind": "local-http",
+        "url": "http://127.0.0.1:11434",
+        "status": "reserved",
+        "description": "Optional local 3-8B model for NARRATION only (scene prose, NPC dialogue, music direction, DM voice). The table runs entirely without it; it can never roll a die or write state."
+      }
+    ],
+    "permissions": [
+      "local-socket:dnd-table:8788",
+      "storage:appdata"
+    ],
+    "network": {
+      "allowed": [],
+      "note": "Core use (combat, dice, scene/music synthesis, the full pinned rulebook) needs NO network and NO API key. An LLM, when present, is local-only and prose-only."
+    }
+  }
+}

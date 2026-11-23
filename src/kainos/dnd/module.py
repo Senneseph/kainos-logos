@@ -89,6 +89,8 @@ class DndModule(Module):
             "capabilities": [
                 {"name": "open_campaign", "relation": "campaign_opened",
                  "description": "Payload {campaign:{name, edition, seed, pcs?[]}; open (or idempotently reopen) a content-addressed campaign."},
+                {"name": "list_campaigns", "relation": "campaign_list",
+                 "description": "Payload {}; list the open campaigns (cid, name, edition, seed, state, ops, round) — the PWA's home screen. No world internals."},
                 {"name": "state", "relation": "campaign_state",
                  "description": "Payload {campaign}; the declared DM screen (party, live encounter snapshot, history tail, advice). Never the campaign RNG or private NPC generation material."},
                 {"name": "add_pc", "relation": "pc_added",
@@ -289,6 +291,29 @@ class DndModule(Module):
             return [self._open(payload, board)]
         if capability == "rule_lookup":
             return self._rule_lookup(payload, board)
+        if capability == "list_campaigns":
+            rows = [{
+                "cid": c.cid, "name": c.name, "edition": c.edition,
+                "seed": c.seed, "state": "closed" if c.closed else "open",
+                "outcome": c.outcome, "ops": c.seq,
+                "round": c.encounter.round if c.encounter else None,
+                "status": c.encounter.status if c.encounter else None,
+                "pcs": [p.label for p in c.pcs],
+            } for c in self._campaigns.values()]
+            id_ = hashlib.sha256(
+                json.dumps(rows, sort_keys=True).encode()).hexdigest()[:12]
+            return [Assertion(
+                id=f"dnd-campaigns-{id_}",
+                subject=TermRef(id="dnd"),
+                relation=TermRef(id="campaign_list"),
+                object=TermRef(id=f"campaigns-{id_}"),
+                status=EpistemicState.candidate,
+                context=Context(data={"campaigns": rows}),
+                provenance=Provenance(
+                    source=Source(uri=board.uri() + f"/campaigns/{id_}"),
+                    observer="dnd-table",
+                ),
+            )]
         camp = self._campaign(payload, capability)
         try:
             return self._verb(camp, capability, payload, board)
@@ -513,8 +538,12 @@ class DndModule(Module):
         if camp.closed:
             raise CapabilityGap("close_campaign: campaign already closed")
         enc = camp.encounter
-        camp.outcome = (enc.status if enc and enc.status else
-                        ("defeat" if enc else "concluded"))
+        if enc and enc.status:
+            camp.outcome = enc.status  # victory|defeat — resolved by the rules
+        elif enc is not None:
+            camp.outcome = "abandoned"  # folded mid-combat; not a loss, stated as such
+        else:
+            camp.outcome = "concluded"  # no live encounter at close
         camp.closed = True
         seq = camp.op()
         record = {

@@ -11,6 +11,7 @@ deterministically when no model is up).
 from __future__ import annotations
 
 import hashlib
+import json
 import random
 import urllib.parse
 from typing import cast
@@ -400,3 +401,76 @@ def test_rule_lookup_is_verbatim_and_pinned():
         raise AssertionError("expected a 400")
     except ApiError as e:
         assert e.code == 400
+
+
+def test_cr_normalization_accepts_dnd_fractions():
+    """CR matching: the pack stores floats; D&D thinks in '1/4' fractions."""
+    assert len(dndata.DATA.monsters(cr=0.25)) > 0
+    assert len(dndata.DATA.monsters(cr="1/4")) == len(dndata.DATA.monsters(cr=0.25))
+    assert len(dndata.DATA.monsters(cr="1/8")) > 0
+    assert dndata.DATA.monsters(cr="junk") == []          # never "everything"
+    assert len(dndata.DATA.monsters(cr=None)) == 24       # default limit
+    # module surface: spawn accepts the fraction a player would type
+    from kainos.dnd.serve import new_host
+
+    h = new_host()
+    o = h.route_post("/campaigns", {"name": "crtest", "edition": "dnd-5e", "seed": 1})
+    r = h.route_post(f"/campaigns/{o['cid']}/npcs", {"cr": "1/8"})
+    assert r["npcs"][0]["label"]
+
+
+def test_pwa_shell_and_list_campaigns():
+    """The web surface: same-origin shell (content types!), manifest+sw,
+    and the list capability the PWA's home screen uses."""
+    from kainos.dnd.serve import new_host
+
+    h = new_host()
+    r = h.route_post("/campaigns", {"name": "PWATest", "edition": "dnd-5e",
+                                    "seed": 3})
+    listing = h.route_get("/campaigns")
+    assert any(c["cid"] == r["cid"] and c["name"] == "PWATest"
+               for c in listing["campaigns"])
+    from kainos.dnd.serve import _static_file
+
+    for rel, prefix in (
+        ("index.html", b"<!doctype"),
+        ("app.js", b"/*"),
+        ("sw.js", b"/*"),
+        ("styles.css", b"/*"),
+        ("manifest.json", b"{"),
+        ("icons/icon-192.png", b"\x89PNG"),
+        ("icons/icon-maskable-512.png", b"\x89PNG"),
+        ("icons/icon.svg", b"<svg"),
+    ):
+        got = _static_file(rel)
+        assert got is not None, rel
+        body, ctype = got
+        assert body.startswith(prefix), rel
+        assert ctype.startswith({
+            "html": "text", "js": "text/jav", "css": "text/css",
+            "json": "application/json", "png": "image/png",
+            "svg": "image/svg",
+        }[rel.rsplit(".", 1)[1]]), ctype
+    assert _static_file("nope.html") is None
+    assert _static_file("../pyproject.toml") is None  # no traversal
+    mf = json.loads(_static_file("manifest.json")[0].decode())
+    assert mf["webax"]["network"]["allowed"] == []     # honest offline claim
+
+
+def test_close_outcome_semantics():
+    """Close mid-combat is 'abandoned' — never reported as a loss."""
+    from kainos.dnd.serve import new_host
+
+    h = new_host()
+    o = h.route_post("/campaigns", {"name": "S1", "edition": "dnd-5e", "seed": 2})
+    c1 = h.route_post(f"/campaigns/{o['cid']}/close", {})
+    assert c1.get("outcome", "concluded") in ("concluded",)  # no encounter
+
+    o2 = h.route_post("/campaigns", {"name": "S2", "edition": "dnd-5e", "seed": 3,
+                                     "pcs": [{"name": "P", "class": "Fighter", "level": 3}]})
+    sp = h.route_post(f"/campaigns/{o2['cid']}/npcs", {"cr": "1"})
+    h.route_post(f"/campaigns/{o2['cid']}/encounter",
+                 {"npcs": [sp["npcs"][0]["label"]], "location": "x",
+                  "time": "y", "weather": "z", "mood": "tension"})
+    c2 = h.route_post(f"/campaigns/{o2['cid']}/close", {})
+    assert c2["outcome"] == "abandoned"  # folded mid-combat, not a defeat
