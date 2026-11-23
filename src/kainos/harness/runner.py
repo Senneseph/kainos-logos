@@ -60,6 +60,7 @@ from kainos.game.e52 import E5_2Experiment
 from kainos.game.e53 import E5_3Experiment
 from kainos.game.e54 import E5_4Experiment
 from kainos.game.shared_grid import E5_1Experiment
+from kainos.legal.bench_legal import E7_LegalExperiment
 from kainos.module.bench import E7_ModuleExperiment
 from kainos.module.bench_pazaak import E7_PazaakExperiment
 from kainos.multimodal.bench import E3_4Experiment
@@ -206,6 +207,7 @@ REGISTRY: dict[str, Experiment] = {
     "e7.module": E7_ModuleExperiment(),
     "e7.pazaak": E7_PazaakExperiment(),
     "e7.dnd": E7_DndExperiment(),
+    "e7.legal": E7_LegalExperiment(),
 }
 
 

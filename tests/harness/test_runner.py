@@ -207,6 +207,7 @@ def test_selected_all_phase_and_errors():
         "e6.8",
         "e6.9",
         "e7.dnd",
+        "e7.legal",
         "e7.module",
         "e7.pazaak",
     ]

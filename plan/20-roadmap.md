@@ -656,4 +656,17 @@ FUNDAMENTALS/RH tracks and this destination).
 **DONE — M4: the table on the web (ADR-0024).** `deploy/Dockerfile` (one container, one port, Docker-only runtime, both data pins verified at build), the PWA at `src/kainos/dnd/web/` (vanilla JS pure client; installable; service worker = shell offline / table live — it never caches a roll), `list_campaigns` declared capability (15 now), CR normalization ("1/4" ≡ 0.25, junk matches nothing), and `docs/deploy.md` (the 30-second run + the developer's bill of materials: Python 3.12, git, Docker, ruff/mypy/pytest; no chat LLM required, optional local Ollama 3–8B for narration only, `prose_source` stamps which organ wrote the words).
 
 **DONE — M5: the table as a product people keep (owner recommendations batch, ADR-0025/0026/0027).**
+
+**DONE — M6: the legal codex as a first-class module (ADR-0029).** `kainos.legal` is a thin
+adapter over `leddom.reason.consult` (the single answer home is preserved — the module
+*declares* it, it does not reimplement it): 7 declared capabilities (ask / citations /
+verticals / coverage + the untrusted private-document lane: ingest_contract /
+contract_terms / contract_deadlines). The codex pin (legal-doom commit + store identity) is
+stamped on the private board at install and rides every response. Missing checkout/store =
+named capability gap, never a crash; the owner's own TN and FL goldens pass through the
+module, the state-isolation redline is pinned at the module boundary (no T.C.A. cite in an
+FL memo), term quotes are verbatim slices of the document, deadlines come from given dates,
+re-memos are byte-identical, and the watcher/rollback check proves ADR-0020 D4/D5 at legal
+scale. Bench `e7.legal` 10/10 registered in the runner (P3.01 skip when the codex is
+unreachable); `tests/test_module_legal.py` (13 pins).
 (a) **Persistence** — world files under `KAINOS_TABLE_HOME` (deterministic bytes, RNG state round-trips exactly, loud boot failure on corrupt files); bench e7.dnd 16. (b) **Gates for "installable" and "the wires"** — a real-socket E2E test (subprocess server, full session, real restart, join+seat over HTTP) and a 32-check PWA installability linter (`tools/pwa_lint.py`, stdlib PNG IHDR + node --check; it caught 7 real gaps on first run). (c) **Party seats** — the `seat_view` capability (16 total) + join codes (`GET /campaigns?join=CODE`) + the PWA seat screen (own sheet, public table, your-turn banner, dice) and join card; bench e7.dnd 17. (d) **Private/public tables** — `TABLE_TOKEN` bearer auth (one pure function: `auth_ok`; `/health` stays the ops probe) + the public-play-table recipe (VPS + Caddy + volume + token) in `docs/deploy.md`, with the honest note that the *table* — unlike the legal tooling — carries no private data. Official e7.dnd evidence re-pinned at 17/17 in the pinned image.

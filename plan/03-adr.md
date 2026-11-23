@@ -952,3 +952,40 @@ over the wires; (d) seats add no new state — a seat is a projection, so
 persisting the table persists the seats for free.
 - **Gates:** `tests/test_module_dnd.py` seat/join pins (24 total in the
   file), bench 17, e2e join/seat section, `docs/dnd-api.md`.
+
+## ADR-0029: legal-doom as a Kainos module — the codex is a first-class module (owner recommendation, 2026-11-23)
+
+**Context.** The legal-doom codex (TN+FL statute span-locks, UCC/contract
+verticals, the private-document lane) is a second, unrelated domain that
+must prove ADR-0020 at scale. The recommendation was explicit: an
+adapter, not a port — `leddom.reason.consult` stays the single home for
+every answer, and the module *declares* it.
+
+**Decision.** `kainos.legal` exposes `LegalDoomModule`, `module_id
+"legal"`, with seven declared capabilities: `ask` (facts or wizard
+answers → the cited memo, oracles, versions, conflicts), `citations`
+(one pinned section verbatim + sha256), `verticals`, `coverage` (the
+completeness gate, honest about gaps), and the private-document lane
+(`ingest_contract` as a declared **untrusted** ingest kind,
+`contract_terms`, `contract_deadlines` — given-date, no wall clock).
+The artifacts layer (`kainos.legal.artifacts`) resolves the codex pin
+(`LEGAL_DOOM_HOME`, `LEDDBOM_DB`) once per process; the pin rides the
+private board and *every* response. A missing checkout/store is a named
+`CapabilityGap` from the module surface — construction never crashes
+the host, and no reasoning pretends to happen without the codex.
+
+**Trust model.** The adapter is local-only: the store is a local
+SQLite file, ingested contracts are stored under the legal-doom data
+dir (git-ignored; they never enter VCS) and the module never exfiltrates
+anything — the LLM boundary (if ever attached) sees only public,
+already-cited material. Cross-module consumers may receive what consent
+grants them, as cross-stamped `candidate` facts, and roll the module
+back exactly as ADR-0020 D5 requires.
+- **Gates:** bench `e7.legal` 10/10 (pin, verticals, the owner's own TN
+  and FL goldens through the module, the state-isolation redline at
+  the module boundary — no T.C.A. cite in an FL memo — verbatim
+  citations with sha256, the private-doc lane with verbatim term
+  quotes + given-date deadlines, byte-identical re-memos, named gaps,
+  and the watcher/rollback check); `tests/test_module_legal.py`
+  (13 pins, P3.01 skip when the codex is unreachable); the runner
+  gains `e7.legal`.
