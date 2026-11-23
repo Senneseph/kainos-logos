@@ -1,0 +1,19 @@
+{
+  "config": {
+    "commit": "351091f",
+    "dataset_hash": null,
+    "metric": "passed narrative checks (of 10)",
+    "seed": 0,
+    "threshold": "== 10"
+  },
+  "evidence": [
+    "results/e7.legal.evidence.json"
+  ],
+  "hypothesis": "the legal-doom codex becomes a first-class module of the platform: declared capabilities over ONE consult() home, the codex pin on its private board, span-locked citations on every finding, the state-isolation redline (FL answers never cite TN and vice versa), a local-only private-document lane whose term quotes are verbatim slices of the document, given-date determinism, named gaps, and consented cross-module delivery with a reversible rollback",
+  "metric": "passed narrative checks (of 10)",
+  "name": "e7.legal",
+  "passed": true,
+  "skipped": false,
+  "threshold": "== 10",
+  "value": 10.0
+}

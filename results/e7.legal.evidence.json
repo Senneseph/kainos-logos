@@ -1,0 +1,55 @@
+{
+ "commit": "351091f",
+ "checks": [
+  {
+   "n": 1,
+   "ok": true,
+   "label": "codex pin: legal-doom @ 006c1945409e, store 617312256 B"
+  },
+  {
+   "n": 2,
+   "ok": true,
+   "label": "install stamps the codex pin (commit-verified) on the private board"
+  },
+  {
+   "n": 3,
+   "ok": true,
+   "label": "verticals declared (6): contract, criminal, housing, insurance, llc, secured"
+  },
+  {
+   "n": 4,
+   "ok": true,
+   "label": "TN golden: cites ['T.C.A. \u00a7 28-3-109', 'T.C.A. \u00a7 47-2-313', 'T.C.A. \u00a7 47-2-314', 'T.C.A. \u00a7 47-2-607'] + contract_sol oracle"
+  },
+  {
+   "n": 5,
+   "ok": true,
+   "label": "FL golden: F.S. 672.201 + 95.11, SOL 2026-04-03 + 5y, and NOT a single T.C.A. citation (state isolation at the module boundary)"
+  },
+  {
+   "n": 6,
+   "ok": true,
+   "label": "citations: T.C.A. \u00a7 47-2-314 verbatim, sha256-verified section"
+  },
+  {
+   "n": 7,
+   "ok": true,
+   "label": "private-doc lane: sample MSA ingested, term quotes verbatim slices of the document, deadlines from GIVEN dates (2028-01-15 term end, 2026-03-27 invoice \u2014 no wall clock)"
+  },
+  {
+   "n": 8,
+   "ok": true,
+   "label": "deterministic: the same facts produce the byte-identical memo"
+  },
+  {
+   "n": 9,
+   "ok": true,
+   "label": "capability gaps are named (empty facts, ghost section)"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "label": "Space-mediated: watcher gets a cross-stamped candidate; rollback('legal') voids exactly the fed assertion"
+  }
+ ]
+}
