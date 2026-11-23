@@ -1,10 +1,10 @@
 {
- "commit": "351091f",
+ "commit": "54f4b51",
  "checks": [
   {
    "n": 1,
    "ok": true,
-   "label": "codex pin: legal-doom @ 006c1945409e, store 617312256 B"
+   "label": "codex pin: legal-doom @ a1f223aba9d7, store 617312256 B"
   },
   {
    "n": 2,
@@ -45,6 +45,11 @@
    "n": 9,
    "ok": true,
    "label": "capability gaps are named (empty facts, ghost section)"
+  },
+  {
+   "n": 11,
+   "ok": true,
+   "label": "case-law surface: declared, offline, honest-when-empty, named gaps (verifies any pinned opinion verbatim)"
   },
   {
    "n": 10,
