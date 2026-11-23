@@ -953,6 +953,36 @@ persisting the table persists the seats for free.
 - **Gates:** `tests/test_module_dnd.py` seat/join pins (24 total in the
   file), bench 17, e2e join/seat section, `docs/dnd-api.md`.
 
+## ADR-0028: Second rulebook volume — SRD 3.5 (OGL v1.0a) as a pinned, span-cited engine (owner recommendation, 2026-11-24)
+
+**Context.** The all-editions map promised depth where the text is
+license-clear. 3.5 has an official Open Game Content SRD (WotC, 2003)
+— but it arrives as 87 RTF-converted section files, not one monolith,
+and under the OGL, not CC-BY. The rulebook layer had to become a
+two-volume engine without breaking the 5e surface that ships.
+
+**Decision.** `data/dnd/srd35/` pins 87 section files (per-file sha256
+manifest, source commit `c7f30a0c` of the `olimot/srd-v3.5-md`
+markdown conversion; the OGL legal notice of record travels inside the
+pack, `basic-rules-and-legal/legal-information.md`).
+`kainos.dnd.rules` becomes a volume engine: `srd521` (CC-BY-4.0, the
+legacy API — `pin()`, `sections()`, `get()`, `search()`, `toc()`,
+`srd_text()` — is byte-for-byte unchanged for 5e callers) plus
+`pin_for()`, `text_of()`, `sections_of()`, `get_in()`, `search_of()`,
+`toc_of()` for any volume. Every volume is hash-verified at import;
+a broken pin hard-fails install exactly like a broken statute pin.
+`rule_lookup` takes `edition=dnd-5e|dnd-3.5` (default stays `dnd-5e`);
+unpinned editions return a named capability gap, never an empty
+answer. `/editions` advertises `rulebook: true` only where the pin
+exists; `pack_data` (playable stat blocks) remains 5e-only via
+open5e. OGL attribution is carried in the pack and surfaced in
+`docs/dnd-api.md`.
+- **Gates:** two-volume pins in `tests/test_module_dnd.py` (27 total
+  in the file): both pins verify against their manifests, a 3.5
+  search returns span-cited excerpts that are byte-slices of the
+  pinned files, the 5e legacy API is unchanged, and an unpinned
+  edition is a named gap.
+
 ## ADR-0029: legal-doom as a Kainos module — the codex is a first-class module (owner recommendation, 2026-11-23)
 
 **Context.** The legal-doom codex (TN+FL statute span-locks, UCC/contract
