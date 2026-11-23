@@ -20,6 +20,7 @@ That's the whole deployment. The image is self-contained:
 | engine + module + API + PWA | `src/kainos/dnd/` | MIT (this repo) |
 | 5e stat blocks / spells / items (6,546 items) | `data/dnd/open5e/` (hash-pinned) | OGL-1.0a (SRD 5.1 + supplements) |
 | 5e rulebook prose (SRD 5.2.1, 1.6 MB verbatim) | `data/dnd/srd521/` (hash-pinned) | CC-BY-4.0 (Wizards of the Coast) |
+| 3.5 rulebook prose (Revised SRD, 87 pinned files) | `data/dnd/srd35/` (hash-pinned) | OGL-1.0a (Wizards of the Coast) |
 
 Required runtime software: **Docker only**. No GPU, no API key, no
 database, no network. Python 3.12 is inside the image.

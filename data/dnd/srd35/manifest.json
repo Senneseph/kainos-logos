@@ -1,0 +1,452 @@
+{
+ "name": "srd35",
+ "edition": "dnd-3.5",
+ "title": "Revised (v.3.5) System Reference Document \u2014 87 section files",
+ "license": "Open Game Content under the Open Game License v1.0a (Wizards of the Coast, Inc., 2003)",
+ "source": {
+  "repo": "https://github.com/olimot/srd-v3.5-md",
+  "commit": "c7f30a0ce11a579f75456746f278a4c75f67b4c1",
+  "original_documents": "http://www.wizards.com/default.asp?x=d20/article/srd35",
+  "archive": "https://archive.org/details/dnd35srd",
+  "note": "markdown conversion of the official WotC SRD 3.5 RTF sections; each file carries the OGL notice of record"
+ },
+ "files": [
+  {
+   "path": "README.md",
+   "size": 6002,
+   "sha256": "7d864adc3e10afbb39b8f010151e1d1919e793b12907bfb1cd4b66f862c3008f"
+  },
+  {
+   "path": "basic-rules-and-legal/alignment-and-description.md",
+   "size": 16562,
+   "sha256": "eae3e1f35255a8a7e8824becab24464e4e0ab9a43967f58fb21a20966665a631"
+  },
+  {
+   "path": "basic-rules-and-legal/basics-and-ability-scores.md",
+   "size": 12877,
+   "sha256": "c5282cd309966f771bdc04cd19929a1c32bb34200a0e567048eda80205057f69"
+  },
+  {
+   "path": "basic-rules-and-legal/carrying-movement-and-exploration.md",
+   "size": 36270,
+   "sha256": "1fd3ff8ccef1ef75a26da555edb253a5bb1ba2b3e9bccab6066774d9390e96b1"
+  },
+  {
+   "path": "basic-rules-and-legal/character-classes-i.md",
+   "size": 77995,
+   "sha256": "c8d7806972abdfbf7aa0fa27c4e1af17e65d722738939df6507c5d758364b0aa"
+  },
+  {
+   "path": "basic-rules-and-legal/character-classes-ii.md",
+   "size": 72506,
+   "sha256": "c0ff9256588acec9b11fc1b743a0d332d52f5dbb792ac5c937854c1903d6d537"
+  },
+  {
+   "path": "basic-rules-and-legal/combat-i-basics.md",
+   "size": 57761,
+   "sha256": "b80cb8f476b3cc0e7922596688d84b0b7528b89bf3df76e573fd3d5b0f6165d3"
+  },
+  {
+   "path": "basic-rules-and-legal/combat-ii-movement-modifiers-and-special-actions.md",
+   "size": 64125,
+   "sha256": "964fdfdf8f7bf449df77745eba63800f5e3218c9c4ff9f8cf750b3ea654b1229"
+  },
+  {
+   "path": "basic-rules-and-legal/equipment.md",
+   "size": 108749,
+   "sha256": "9fafe6009b85ade1162a3ecde8656641c5c123ba4d33238f7a419aaa8e0d2f6b"
+  },
+  {
+   "path": "basic-rules-and-legal/feats.md",
+   "size": 74492,
+   "sha256": "0cb39f29808f581d118c667881c4b30ed3614429277725e95f79680e86937f3c"
+  },
+  {
+   "path": "basic-rules-and-legal/legal-information.md",
+   "size": 8496,
+   "sha256": "eaa0efada1aeea322e6dd4dd4d4cf0d2a52974b4ac13becdfabfd6e7596a1c18"
+  },
+  {
+   "path": "basic-rules-and-legal/npc-classes.md",
+   "size": 15508,
+   "sha256": "ce88859b653c9a8db8985b1a8828d0f789c59d7651f0ec9c70b7cbbacb8f2df1"
+  },
+  {
+   "path": "basic-rules-and-legal/planes.md",
+   "size": 40454,
+   "sha256": "d3582281ea553d39f8291505db22d1906c0a88d3dde360fc7eb87d72d2f01ca5"
+  },
+  {
+   "path": "basic-rules-and-legal/prestige-classes.md",
+   "size": 92767,
+   "sha256": "8a9dd907dd7f7cc76a6e0eaf47dfd009c8ddb2ee63d417974960f7b2777830b6"
+  },
+  {
+   "path": "basic-rules-and-legal/races.md",
+   "size": 10285,
+   "sha256": "aec246b52170180303852af6785f60cc4b7e23580d1f7b9f130b21936a616bd4"
+  },
+  {
+   "path": "basic-rules-and-legal/skills-i.md",
+   "size": 70985,
+   "sha256": "e8cb461960f53ab1d53268093ea4bf7b3f5a24ba78ee9b5d6c57b0a5ee741fb6"
+  },
+  {
+   "path": "basic-rules-and-legal/skills-ii.md",
+   "size": 66426,
+   "sha256": "697cd15c05efa788bb4068a9f423c99edc20c1f15db525fadc44b0cea8b18501"
+  },
+  {
+   "path": "basic-rules-and-legal/special-abilities-and-conditions.md",
+   "size": 77464,
+   "sha256": "1b028af9c2e625c892c3ff9b07f526e6e0a072ec4c9f40883d746d65c1f575aa"
+  },
+  {
+   "path": "basic-rules-and-legal/special-materials.md",
+   "size": 7526,
+   "sha256": "5702ba682bf95c0a1d491d79e969d2075885d3e17b4da53990503f676b8c94ff"
+  },
+  {
+   "path": "basic-rules-and-legal/traps.md",
+   "size": 56362,
+   "sha256": "33c9b4cd8bd72ca31a337cef4ffc060ea91f63902631cc29bdddd411f8a233c9"
+  },
+  {
+   "path": "basic-rules-and-legal/treasure.md",
+   "size": 19438,
+   "sha256": "3a715aa04843fbb01e42471e2fc7f7f72cd2586d8c9114f6a8b2135e2f1dfb3e"
+  },
+  {
+   "path": "basic-rules-and-legal/types-subtypes-and-special-abilities.md",
+   "size": 82107,
+   "sha256": "c8ece11312246fdab4d7760a1fd035bb3568b5a8d8768b1a2eab1bbcc3857be2"
+  },
+  {
+   "path": "basic-rules-and-legal/wilderness-weather-and-environment.md",
+   "size": 142303,
+   "sha256": "59908fd402b7734b8a2ae3543b30deed6c6881788e529438d539678910923a04"
+  },
+  {
+   "path": "divine/divine-abilities-and-feats.md",
+   "size": 104619,
+   "sha256": "42afc38716805155f62a07ff84c45ea053d38e6a81dac8774ba4b9a7f71f08a2"
+  },
+  {
+   "path": "divine/divine-domains-and-spells.md",
+   "size": 23070,
+   "sha256": "6f77bd275a846d5c179c34f6a0105f52208bba3d2207273e0766efa42442fc3a"
+  },
+  {
+   "path": "divine/divine-minions.md",
+   "size": 5808,
+   "sha256": "57b1513d141a4269ee7dc3ca8aec85e88597f8f7c01171b207ff52489193f996"
+  },
+  {
+   "path": "divine/divine-ranks-and-powers.md",
+   "size": 26680,
+   "sha256": "2292ee4c7c4edea2a36164900aa7d386332d138bad87b562d0e0cdf360751bca"
+  },
+  {
+   "path": "epic/epic-classes.md",
+   "size": 32020,
+   "sha256": "a04dcbe3f5ae003eb6fd292248bfcf6599542ff6de3fc97a7e824b5be3955d58"
+  },
+  {
+   "path": "epic/epic-feats.md",
+   "size": 91139,
+   "sha256": "44b8acdabc2d037036e8665a55a5bfb03837475c903eedc9bd1dbf8f53090cf8"
+  },
+  {
+   "path": "epic/epic-level-basics.md",
+   "size": 6860,
+   "sha256": "583a08ebdbd360b77e474067c69175c2a41686c948c4becba8374fc558675ee3"
+  },
+  {
+   "path": "epic/epic-magic-items-1.md",
+   "size": 93588,
+   "sha256": "becb2af6afceb0218fe85a61d7fb62765d8677fa78305019c9490067c7452ba0"
+  },
+  {
+   "path": "epic/epic-magic-items-2.md",
+   "size": 75153,
+   "sha256": "44b36bf50543abd32b1cafa93b77d1fbdf8283473405d329259b562e6da38627"
+  },
+  {
+   "path": "epic/epic-monsters-a-e.md",
+   "size": 128106,
+   "sha256": "cd78af8a335ba10ac4bf2d851f6d184c8df0c26a022cd7096b82cbf0c32d3edc"
+  },
+  {
+   "path": "epic/epic-monsters-g-w.md",
+   "size": 133009,
+   "sha256": "e78ef97ddd69d4d7b7f2008158c34fa3bc395803b52c71587f93cdd18ad34254"
+  },
+  {
+   "path": "epic/epic-obstacles.md",
+   "size": 9806,
+   "sha256": "5c98691b0d656fe582a3e675ac408f20bf9ad0885efd4d3b17ed41a0b4007974"
+  },
+  {
+   "path": "epic/epic-prestige-classes.md",
+   "size": 72272,
+   "sha256": "3be0be570419298601d62fd49c71f0b19d18f4982041ca18064c7463a0cc82ea"
+  },
+  {
+   "path": "epic/epic-skills.md",
+   "size": 35471,
+   "sha256": "e86a01d5c56a38fc0f21e15732c4450363b87cc359e8665fc9ad386a870981fd"
+  },
+  {
+   "path": "epic/epic-spells.md",
+   "size": 140015,
+   "sha256": "06ca265c831718667cbb8ac416bad6682bca1a0e02b38d7ccd60e5ea175004b6"
+  },
+  {
+   "path": "magic-items/magic-items-i-basics-and-creation.md",
+   "size": 55517,
+   "sha256": "3702c37368abc7a5039c6fd813cb3c436b857a6b3fe0c44865ace59071bbe5fb"
+  },
+  {
+   "path": "magic-items/magic-items-ii-armor-and-weapons.md",
+   "size": 100714,
+   "sha256": "43f636ddbe6287a6b108f1aa99737b0d40220a782f18a2db05aec4d270b6b9b6"
+  },
+  {
+   "path": "magic-items/magic-items-iii-potions-rings-and-rods.md",
+   "size": 67676,
+   "sha256": "430c3a94c5e4719f25f6f51c9f307309d1eee83e188014e3a6208d9c26761274"
+  },
+  {
+   "path": "magic-items/magic-items-iv-scrolls-staffs-and-wands.md",
+   "size": 87292,
+   "sha256": "0144fb10255f6b15cc27f749d2e1710083374684182fc17c0b36625fcc180a1b"
+  },
+  {
+   "path": "magic-items/magic-items-v-wondrous-items.md",
+   "size": 169688,
+   "sha256": "912fcb6c7344b9cc179470235702a5d257c30a2c89a735353eb54dac87088c29"
+  },
+  {
+   "path": "magic-items/magic-items-vi-intelligent-cursed-and-artifacts.md",
+   "size": 80846,
+   "sha256": "5b7eaa43dccd30297108a45bac653afaf5766fc2ac9e0231305acc09862f42ce"
+  },
+  {
+   "path": "monsters/improving-monsters.md",
+   "size": 22592,
+   "sha256": "ac4747c77f5de2ec95824c0a2abf70fa79559ae7866087a12e612691b0db22a1"
+  },
+  {
+   "path": "monsters/monster-feats.md",
+   "size": 10078,
+   "sha256": "6f86453bfd7a4660b0b41573614ac7bef86924b258cf7210734e6eb63a4201c4"
+  },
+  {
+   "path": "monsters/monsters-animals.md",
+   "size": 110260,
+   "sha256": "28d22da97378f85196b16f19702c7c348297c5a4440c3c8713badc0027ed3ee2"
+  },
+  {
+   "path": "monsters/monsters-as-races.md",
+   "size": 8282,
+   "sha256": "178475359557af6b352b6c5e37ba7ccb36774793734eadbe36900635c4169959"
+  },
+  {
+   "path": "monsters/monsters-b-c.md",
+   "size": 61704,
+   "sha256": "0d5fa3d732ae2503e146d745891c53e7ffe4bdc7f7df6b5803231878ff80c23f"
+  },
+  {
+   "path": "monsters/monsters-d-de.md",
+   "size": 109116,
+   "sha256": "c4d6512d2d2b2d77a548d5d8167b8f36a890505c1317ee9a29e1f9ff8a51e192"
+  },
+  {
+   "path": "monsters/monsters-di-do.md",
+   "size": 44631,
+   "sha256": "c122cea94766f5fb0a15a42f1345240c502ea3ad0445e71672963a81b687f20e"
+  },
+  {
+   "path": "monsters/monsters-dr-dw.md",
+   "size": 120084,
+   "sha256": "056c89c4abecc899ab192d0b25288dfc5b9e9f726cbf29f0b5f35028c33814e8"
+  },
+  {
+   "path": "monsters/monsters-e-f.md",
+   "size": 87645,
+   "sha256": "4e78466792f661956bd262086802238c70bceea4ec5eb3d7598a87e41bac2fd1"
+  },
+  {
+   "path": "monsters/monsters-g.md",
+   "size": 121498,
+   "sha256": "edb70c538d2aa89d3e695c1889c5d0b73c62c639c57ef93d5d6a425de93d066e"
+  },
+  {
+   "path": "monsters/monsters-h-i.md",
+   "size": 83024,
+   "sha256": "621d791b3fefd9bd2301559a062fda572eb2d22e5d2404995ef5c0b16f790163"
+  },
+  {
+   "path": "monsters/monsters-intro-a.md",
+   "size": 91623,
+   "sha256": "283348e6fc37ac7b920081a991043887d5147870d32f505180f46f205d6f46d6"
+  },
+  {
+   "path": "monsters/monsters-k-l.md",
+   "size": 92733,
+   "sha256": "cba978b4b07c18dd616c77aadf15a2e683d125f9924d8b4a878b4944cd012044"
+  },
+  {
+   "path": "monsters/monsters-m-n.md",
+   "size": 92434,
+   "sha256": "b2fc0530f557cdf29d5e0282831f5438481fbcbf00f22b68c6c293a9a566fe47"
+  },
+  {
+   "path": "monsters/monsters-o-r.md",
+   "size": 82114,
+   "sha256": "9f1164e48dd5e68047121840b11ad13cd0634e5e919d7f31fd5ac99422714d6d"
+  },
+  {
+   "path": "monsters/monsters-s.md",
+   "size": 99274,
+   "sha256": "0ccf20d62183d71bc61bf2c2be1c6a49004d2b40ff04bb540bf4956d06cc87bb"
+  },
+  {
+   "path": "monsters/monsters-t-z.md",
+   "size": 107864,
+   "sha256": "44d160d4c91daab01d95abc56e5591f9b62b433b7b9e9f8a52fc4c4d9acb9518"
+  },
+  {
+   "path": "monsters/monsters-vermin.md",
+   "size": 41414,
+   "sha256": "9559cdf76b2d1bc73f226e4514770c0274bb230d94a9c908bc91d9d59e8f3ab0"
+  },
+  {
+   "path": "psionics/psionic-classes.md",
+   "size": 118126,
+   "sha256": "d1b16d63b0a7c481031536420ba2167553e281508a7c386312a0c532eea85b5a"
+  },
+  {
+   "path": "psionics/psionic-feats.md",
+   "size": 52392,
+   "sha256": "004906a9bcef6056c21fb4742fd38d3bd4cf662d214a8ad4a6c9c782b37a939e"
+  },
+  {
+   "path": "psionics/psionic-items.md",
+   "size": 127600,
+   "sha256": "093805966f3337099188852a728df43733c7ffdc0be212ef1d49abb9fcbf4451"
+  },
+  {
+   "path": "psionics/psionic-monsters.md",
+   "size": 115626,
+   "sha256": "90358d354d494ac6fd05c5903e3b65c92904c5d7bc1256946535ca3d311cbeb4"
+  },
+  {
+   "path": "psionics/psionic-powers-a-c.md",
+   "size": 75035,
+   "sha256": "1ec2e7f14e40b27f66961a3163b142507dc9e47dd2e61ffd1e17092f27fbd003"
+  },
+  {
+   "path": "psionics/psionic-powers-d-f.md",
+   "size": 97072,
+   "sha256": "0883dacf863663f1e4b2fd83d7f88f3f08df10ff33ae0f3ff9614023e80b003d"
+  },
+  {
+   "path": "psionics/psionic-powers-g-p.md",
+   "size": 89491,
+   "sha256": "431dbc694027e8ebb86345d134a310d82dbcb3e403c36a080a6773a84a78b8d5"
+  },
+  {
+   "path": "psionics/psionic-powers-list.md",
+   "size": 32497,
+   "sha256": "55fd8703570ea8fbc444efce410fbc169b6ab662fdc2aa0c7e6b5823e27fcd9a"
+  },
+  {
+   "path": "psionics/psionic-powers-overview.md",
+   "size": 61490,
+   "sha256": "30aa00336dc9c0a0d823f0b579296f81f17e5ebd20b13906ec10858c5a018919"
+  },
+  {
+   "path": "psionics/psionic-powers-q-w.md",
+   "size": 63119,
+   "sha256": "6bf1ce94a5ade8a67c3034cfae63c233178919c4218a469743bd68072df463d5"
+  },
+  {
+   "path": "psionics/psionic-races.md",
+   "size": 14184,
+   "sha256": "525ffda354ca75624c8cdc0a930d2e1ec4b39a2ca375b4d9a00f7acd461efbc5"
+  },
+  {
+   "path": "psionics/psionic-skills.md",
+   "size": 19031,
+   "sha256": "4c9cbd5170522eeb6b4226d735569e3d2c48e94614986f8f420eec5c1d984b5c"
+  },
+  {
+   "path": "psionics/psionic-spells.md",
+   "size": 12253,
+   "sha256": "238bc961c1a9b2110a49c0ad3df992f42422e4347837b9ff5041fce02dc9463b"
+  },
+  {
+   "path": "spells/magic-overview.md",
+   "size": 68297,
+   "sha256": "04f5bc9be251f73cef7a6f52ae7e4a9eaf3075c684a170161a57e5d57b73bf35"
+  },
+  {
+   "path": "spells/spell-list-i.md",
+   "size": 56038,
+   "sha256": "d630da3efa8520a1c92dc126b98e5b29eab48bac145c771fc54cb21be1270460"
+  },
+  {
+   "path": "spells/spell-list-ii.md",
+   "size": 43562,
+   "sha256": "15f368e79e860d697fce4569fe337da05b25aafeba9aab1f03ca8ef410ca9ecc"
+  },
+  {
+   "path": "spells/spells-a-b.md",
+   "size": 65822,
+   "sha256": "499fea42d591765acc033994915e92463503e153d1378db3fbd09f65da5efcb2"
+  },
+  {
+   "path": "spells/spells-c.md",
+   "size": 59647,
+   "sha256": "0c01f59c4d8a0ed68fb6a4ee763e357aa04c2c7bd492bd86ea64ca9449eaa545"
+  },
+  {
+   "path": "spells/spells-d-e.md",
+   "size": 78187,
+   "sha256": "d974d9150e5fe3e1b489db3f0acb19c6e4faa26541743bdfc713035ee83c6b75"
+  },
+  {
+   "path": "spells/spells-f-g.md",
+   "size": 66229,
+   "sha256": "1ffc41791f62d60b0b15be52bce1421d3525e7ccac79d16bdfb3e4cbc582ff8e"
+  },
+  {
+   "path": "spells/spells-h-l.md",
+   "size": 65369,
+   "sha256": "6bd81adb02a291b6102f910f1d7004566c3eb6bd0a55d01ada8eafe8e0376e1d"
+  },
+  {
+   "path": "spells/spells-m-o.md",
+   "size": 62393,
+   "sha256": "6c7cc51905361f79c85bc863e0043b4d1b803db3500f9b9bd35e42ad6c703d43"
+  },
+  {
+   "path": "spells/spells-p-r.md",
+   "size": 91257,
+   "sha256": "be2b68582bd1fd2ed4eac8413bf156e6a0feddba145aa756e4caa601a01805bb"
+  },
+  {
+   "path": "spells/spells-s.md",
+   "size": 115300,
+   "sha256": "a7f4a6d69936b1d3036553bf61be7e043adda1e323e9276c55524e23c67e5e0a"
+  },
+  {
+   "path": "spells/spells-t-z.md",
+   "size": 77723,
+   "sha256": "3695d357c8b497ff84acd70d787cf3a3ab9c5fb22a946df8936cb0847c7239cd"
+  }
+ ],
+ "total_bytes": 5870919,
+ "total_files": 87
+}

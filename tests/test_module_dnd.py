@@ -401,7 +401,7 @@ def test_rule_lookup_is_verbatim_and_pinned():
         h.route_get("/rules?section=NoSuchThing")
         raise AssertionError("expected the unknown-section gap")
     except ApiError as e:
-        assert e.code == 400 and "no section matching" in e.msg
+        assert e.code == 400 and "section matching" in e.msg
     try:
         h.route_get("/rules")
         raise AssertionError("expected a 400")
@@ -481,7 +481,72 @@ def test_close_outcome_semantics():
     c2 = h.route_post(f"/campaigns/{o2['cid']}/close", {})
     assert c2["outcome"] == "abandoned"  # folded mid-combat, not a defeat
 
+# ── the 3.5 rulebook volume (pinned SRD 3.5, OGL) ───────────────────────
+
+
+def test_srd35_pin_verifies_and_spans_are_verbatim():
+    """srd35: 87 pinned files, every section a verbatim slice of the doc."""
+    from kainos.dnd import rules as R
+
+    assert R.volumes() == ["srd521", "srd35"]
+    pin = R.pin_for("srd35")
+    assert pin["srd_version"] == "3.5" and pin["files"] == 87
+    assert pin["license"].startswith("Open Game Content")
+    assert "1.0a" in pin["license"]
+    assert len(pin["source_commit"]) == 40
+
+    doc = R.text_of("srd35")
+    assert pin["sha256"] == hashlib.sha256(doc.encode()).hexdigest()
+    secs = R.sections_of("srd35")
+    assert len(secs) > 2000, f"expected a deep 3.5 corpus, got {len(secs)}"
+    for s in (secs[0], secs[len(secs) // 2], secs[-1]):
+        assert doc[s.start:s.end] == s.text          # verbatim slice
+        assert s.sha256 == hashlib.sha256(
+            s.text.encode()).hexdigest()
+        assert s.citation.startswith("SRD 3.5, ")
+    # get by file-qualified AND bare heading
+    s = R.get_in("srd35", "THE BASICS / Dice")
+    assert s is not None and doc[s.start:s.end] == s.text
+    assert R.get_in("srd35", "Dice") is not None
+    assert R.get_in("srd35", "NoSuchHeading") is None
+
+
+def test_rule_lookup_routes_by_edition():
+    """?edition=dnd-3.5 searches the 3.5 corpus; unknown edition is a gap."""
+    from kainos.dnd.serve import ApiError, new_host
+
+    h = new_host()
+    r35 = h.route_rules("q=barter+price+alignment&edition=dnd-3.5")
+    assert r35["hits"]
+    assert all(x["citation"].startswith("SRD 3.5") for x in r35["hits"])
+    assert "sha256" in r35["pin"] and r35["pin"]["srd_version"] == "3.5"
+    r5 = h.route_rules("q=critical+hits&edition=dnd-5e")
+    assert all(x["citation"].startswith("SRD 5.2.1") for x in r5["hits"])
+    # default stays 5e (backward compatible)
+    rdef = h.route_rules("q=critical+hits")
+    assert all(x["citation"].startswith("SRD 5.2.1") for x in rdef["hits"])
+    try:
+        h.route_rules("q=anything&edition=dnd-4e")
+        raise AssertionError("expected the no-pinned-rulebook gap")
+    except ApiError as e:
+        assert e.code == 400 and "no pinned rulebook" in e.msg
+
+
+def test_editions_advertise_their_rulebook_pins():
+    from kainos.dnd.serve import new_host
+
+    h = new_host()
+    ed = h.route_get("/editions")["editions"]
+    assert ed["dnd-5e"]["rulebook"] is True
+    assert ed["dnd-3.5"]["rulebook"] is True
+    assert ed["dnd-4e"]["rulebook"] is False
+    assert ed["dnd-3e"]["rulebook"] is False
+    # stat-block depth stays 5e-only (3.5 is rulebook, not pack data)
+    assert ed["dnd-5e"]["pack_data"] is True
+    assert ed["dnd-3.5"]["pack_data"] is False
+
 # ── party seats (declared sight) ─────────────────────────────────────────
+
 
 def _seated_campaign(h) -> tuple[str, str, str]:
     """A campaign with two PCs + one goblin encounter; returns (cid, pc_a, pc_b)."""

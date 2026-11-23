@@ -167,19 +167,27 @@ legal-doom discipline):
 | Pack | Text | License | Used for |
 |---|---|---|---|
 | `data/dnd/open5e/` | 6,546 structured items (SRD 5.1 + OGL supplements) | OGL-1.0a | stat blocks, spells, classes, equipment (cited per item) |
-| `data/dnd/srd521/` | the full SRD **5.2.1**, one 1.6 MB verbatim markdown | CC-BY-4.0 | rule *prose* (span-cited per query) |
+| `data/dnd/srd521/` | the full SRD **5.2.1**, one 1.6 MB verbatim markdown | CC-BY-4.0 | rule *prose* for **5e** (span-cited per query) |
+| `data/dnd/srd35/` | the full **Revised (v.3.5) SRD**, 87 pinned section files (5.9 MB) | OGL-1.0a | rule *prose* for **3.5** (span-cited per query) |
 
 ```bash
-curl -s "$B/rules?q=advantage"
+curl -s "$B/rules?q=advantage"                      # 5e by default
 curl -s "$B/rules?section=Making an Attack"
+curl -s "$B/rules?q=critical+hits&edition=dnd-3.5"  # the 3.5 rulebook
 ```
 
+`GET /editions` advertises the pins honestly: `rulebook: true` for
+`dnd-5e` and `dnd-3.5`, `false` for the rest (and `pack_data: true`
+only for 5e — 3.5 has the rulebook, not yet stat-block depth).
+
 Every response carries `citation` (`SRD 5.2.1, "Making an Attack" (chars
-a:b of SRD_CC_v5.2.1.untouched.md, file sha256 …)`), the section's own
-`sha256`, the file pin (`pin.sha256`, source repo + commit) — so any quote
-the table shows is checkable byte-for-byte against the pinned file. The
-required CC attribution statement lives in `data/dnd/srd521/LICENSE.md`
-(and is carried by every citation-bearing card's pin block).
+a:b of SRD_CC_v5.2.1.untouched.md, doc sha256 …)` — 3.5 the same shape,
+measured in its section file), the section's own `sha256`, and the
+volume pin (`pin.sha256`, source repo + commit) — so any quote the table
+shows is checkable byte-for-byte against the pinned doc. The required CC
+attribution lives in `data/dnd/srd521/LICENSE.md`; the 3.5 OGL legal
+information is `data/dnd/srd35/basic-rules-and-legal/legal-information.md`
+(with the pin note in `data/dnd/srd35/LICENSE.md`).
 
 ## Honesty notes
 
@@ -190,7 +198,8 @@ required CC attribution statement lives in `data/dnd/srd521/LICENSE.md`
   attack (flagged `"derived": true`) — declared, not invented-as-pack.
 - The all-editions map (`GET /editions`) is mechanics-level for the pre-5e
   editions (their product text is not OGC); 5e is the deep, playable layer.
-  The SRD 5.2.1 rulebook is the cited prose for the 5e table; the 3.5 SRD
-  OGC pack is the next named data layer.
+  Rulebook prose is pinned for **5e (SRD 5.2.1, CC-BY-4.0)** and **3.5
+  (Revised SRD, OGL-1.0a)**; 3.5 stat-block depth is the tracked next
+  data layer (the rulebook alone makes 3.5 citations real).
 - D&D, Advanced D&D, and the d20 marks belong to their owners; this product
   is Open Game Content under the OGL/CC terms above plus an MIT engine.

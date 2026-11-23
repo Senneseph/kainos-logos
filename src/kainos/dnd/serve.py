@@ -56,7 +56,12 @@ def _static_file(rel: str) -> tuple[bytes, str] | None:
 
 from . import llm as LLM
 from .data import DATA
-from .editions import EDITION_ORDER, editions_map, playable_data_available
+from .editions import (
+    EDITION_ORDER,
+    editions_map,
+    playable_data_available,
+    rulebook_available,
+)
 from .module import DndModule
 
 
@@ -123,6 +128,8 @@ class Host:
                 spec["limit"] = int(params["limit"][0])
         else:
             raise ApiError(400, "rule_lookup: needs ?q=... or ?section=...")
+        if "edition" in params:
+            spec["edition"] = params["edition"][0]
         data = self._trigger("rule_lookup", spec)
         return data
 
@@ -158,7 +165,8 @@ class Host:
                                "persist": self.persist}}
         if path == "/editions":
             return {"editions": {k: {**editions_map()[k],
-                                     "pack_data": playable_data_available(k)}
+                                     "pack_data": playable_data_available(k),
+                                     "rulebook": rulebook_available(k)}
                                  for k in EDITION_ORDER}}
         parts = path.strip("/").split("/")
         if parts[0] == "campaigns" and len(parts) >= 2:

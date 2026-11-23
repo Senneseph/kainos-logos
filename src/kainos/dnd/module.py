@@ -29,6 +29,7 @@ import base64
 import hashlib
 import json
 import random
+import re
 from typing import Any, ClassVar
 
 from kainos.codex.models import (
@@ -65,6 +66,10 @@ NPC_TRAIT_POOL = [
     "would rather you know the bad news from it than from the outcome",
     "has a grudge older than this job and it is not about you",
 ]
+
+
+# Which pinned rulebook corpus serves which edition (the honest map).
+EDITION_VOLUMES: dict[str, str] = {"dnd-5e": "srd521", "dnd-3.5": "srd35"}
 
 
 class DndModule(Module):
@@ -118,7 +123,7 @@ class DndModule(Module):
                 {"name": "close_campaign", "relation": "campaign_closed",
                  "description": "Payload {campaign}; ends the campaign, records the outcome, and promotes the campaign record to the module board (established)."},
                 {"name": "rule_lookup", "relation": "rule_cited",
-                 "description": "Payload {query?, section?}; verbatim, span-cited rulebook text from the pinned SRD 5.2.1 (CC-BY-4.0) — no campaign needed; the rulebook is the module's declared knowledge (section spans carry file offsets + sha256, so every quote is checkable against the pinned file)."},
+                 "description": "Payload {query?, section?, edition?}; verbatim, span-cited rulebook prose from the pinned corpora (edition dnd-5e -> SRD 5.2.1, CC-BY-4.0; edition dnd-3.5 -> SRD 3.5, OGL-1.0a; dnd-5e is the default) — no campaign needed; the rulebook is the module's declared knowledge (section spans carry char offsets + sha256, so every quote is checkable against the pinned doc)."},
             ],
             "ingests": [],
             "provenance": {"author": "kainos", "license": "MIT"},
@@ -182,6 +187,30 @@ class DndModule(Module):
         )
         from . import rules as R
 
+        pin35 = R.pin_for("srd35")  # a broken 3.5 pin hard-fails too
+        board.add(
+                Assertion(
+                    id="dnd-rules-pack-35",
+                    subject=TermRef(id="dnd"),
+                    relation=TermRef(id="rules_pack"),
+                    object=TermRef(id="srd-3.5-ogl"),
+                    status=EpistemicState.established,
+                    context=Context(data={
+                        "pack": "data/dnd/srd35 (pinned, hash-manifested)",
+                        "srd_version": "3.5",
+                        "edition": "dnd-3.5",
+                        "license": "OGL-1.0a",
+                        "sha256": pin35["sha256"],
+                        "source_commit": pin35["source_commit"],
+                        "source_repo": pin35["source_repo"],
+                        "files": pin35["files"],
+                    }),
+                    provenance=Provenance(
+                        source=Source(uri=uri + "/rules/srd35"),
+                        observer="dnd-rules",
+                    ),
+                )
+        )
         pin = R.pin()  # a broken pin hard-fails install (loud, legal-doom style)
         board.add(
                 Assertion(
@@ -257,13 +286,19 @@ class DndModule(Module):
     def _rule_lookup(self, payload: dict[str, Any],
                      board: Board) -> list[Assertion]:
         from . import rules as R
+        edition = str(payload.get("edition") or "dnd-5e")
+        vol = EDITION_VOLUMES.get(edition)
+        if vol is None:
+            raise CapabilityGap(
+                f"rule_lookup: no pinned rulebook for edition {edition!r}; "
+                f"pinned: {', '.join(sorted(EDITION_VOLUMES))}")
         section = payload.get("section")
         query = payload.get("query")
         if section:
-            s = R.get(str(section))
+            s = R.get_in(vol, str(section))
             if s is None:
                 raise CapabilityGap(
-                    f"rule_lookup: no section matching {str(section)!r} "
+                    f"rule_lookup: no {vol} section matching {str(section)!r} "
                     f"(query with ?section=, e.g. 'Making an Attack')")
             hits: list[dict[str, Any]] = [{
                 "section": s.title, "chars": [s.start, s.end],
@@ -271,10 +306,12 @@ class DndModule(Module):
                 "text": s.text[:4000], "truncated": len(s.text) > 4000,
             }]
         elif query:
-            hits = R.search(str(query), int(payload.get("limit") or 5))
+            hits = R.search_of(vol, str(query),
+                               int(payload.get("limit") or 5))
             if not hits:
                 raise CapabilityGap(
-                    f"rule_lookup: the rulebook has nothing matching {str(query)!r}")
+                    f"rule_lookup: the {vol} rulebook has nothing matching "
+                    f"{str(query)!r}")
         else:
             raise CapabilityGap(
                 "rule_lookup: payload needs query or section")
@@ -282,18 +319,21 @@ class DndModule(Module):
             json.dumps(hits, sort_keys=True).encode("utf-8")).hexdigest()[:12]
         cap = self.manifest.capability("rule_lookup")
         rel = cap.relation if cap else "rule_cited"
+        safe = re.sub(r"[^a-z0-9]+", "_", hits[0]["section"]
+                      if isinstance(hits[0].get("section"), str)
+                      else str(hits[0].get("section"))).lower()[:60]
         return [Assertion(
             id=f"dnd-rule-{body_id}",
             subject=TermRef(id="dnd"),
             relation=TermRef(id=rel),
-            object=TermRef(id=f"srd521:{hits[0]['section']}"),
+            object=TermRef(id=f"{vol}:{safe}"),
             status=EpistemicState.established,
             context=Context(data={
-                "query": query, "section": section, "hits": hits,
-                "pin": R.pin(),
+                "edition": edition, "query": query, "section": section,
+                "hits": hits, "pin": R.pin_for(vol),
             }),
             provenance=Provenance(
-                source=Source(uri=board.uri() + f"/rules/srd521/{body_id}"),
+                source=Source(uri=board.uri() + f"/rules/{vol}/{body_id}"),
                 observer="dnd-rules",
             ),
         )]

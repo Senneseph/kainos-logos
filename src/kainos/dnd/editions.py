@@ -126,3 +126,15 @@ def edition_card(key: str) -> dict:
 def playable_data_available(edition: str) -> bool:
     """Whether the pack's stat blocks apply to this edition (5e-format)."""
     return edition in PLAYABLE_FROM_PACK
+
+
+# The editions with a PINNED rulebook corpus (span-citable prose). 5e is
+# the SRD 5.2.1 (CC-BY); 3.5 is the Revised SRD (OGL). The others are
+# mechanic digests only — no product prose is pinned for them, and the
+# module says so instead of pretending.
+RULEBOOK_PINS = {"dnd-5e": "srd521", "dnd-3.5": "srd35"}
+
+
+def rulebook_available(edition: str) -> bool:
+    """Whether a pinned, span-citable rulebook corpus exists for this edition."""
+    return edition in RULEBOOK_PINS
