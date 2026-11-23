@@ -73,7 +73,7 @@ class Host:
     ``route_get`` / ``route_post`` are the API — pure path+body -> dict.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, persist: bool = True) -> None:
         self.module = DndModule()
         from kainos.module.space import Space
 
@@ -81,6 +81,24 @@ class Host:
         self.space.install(self.module)
         self.board = self.space._seats["dnd"].board  # host's own table board
         self._lock = threading.Lock()  # sequential op order = determinism
+        self.persist = persist
+        if persist:
+            from . import persist as P
+
+            try:
+                self.module.import_worlds(P.load_campaigns())
+            except P.PersistError as e:
+                # corrupt world file = LOUD boot failure, never a silent drop
+                raise ApiError(500, f"table home: {e}")
+
+    def save_worlds(self) -> None:
+        """Save every world (deterministic bytes; cheap; after each op)."""
+        if not self.persist:
+            return
+        from . import persist as P
+
+        for camp in self.module.worlds().values():
+            P.save_campaign(camp)
 
     @staticmethod
     def _cid_of(path: str, verb: str, need: int) -> str:
@@ -115,6 +133,7 @@ class Host:
                 raise ApiError(400, str(e) or "capability gap")
             except Exception as e:  # noqa: BLE001 - host boundary: loud 400
                 raise ApiError(400, f"{type(e).__name__}: {e}")
+            self.save_worlds()
             return produced[-1].context.data
 
     # ─ the API (pure; unit-tested in tests/test_module_dnd.py) ────────────
@@ -125,8 +144,15 @@ class Host:
         if path == "/rules":
             return self.route_rules(split.query)
         if path == "/health":
+            from . import persist as P
+
+            worlds = self.module.worlds()
+            open_ = sum(1 for c in worlds.values() if not c.closed)
             return {"ok": True, "module": "dnd", "data": DATA.inventory(),
-                    "llm": LLM.probe()}
+                    "llm": LLM.probe(),
+                    "worlds": {"total": len(worlds), "open": open_,
+                               "home": str(P.table_home()),
+                               "persist": self.persist}}
         if path == "/editions":
             return {"editions": {k: {**editions_map()[k],
                                      "pack_data": playable_data_available(k)}

@@ -127,6 +127,19 @@ class DndModule(Module):
         super().__init__()
         self._campaigns: dict[str, E.Campaign] = {}
 
+    # ── worlds: the module's private state, exported for persistence ────
+    def worlds(self) -> dict[str, E.Campaign]:
+        return dict(self._campaigns)
+
+    def import_worlds(self, worlds: dict[str, E.Campaign]) -> int:
+        """Rehydrate persisted worlds (idempotent; the host does file I/O)."""
+        n = 0
+        for cid, camp in worlds.items():
+            if cid not in self._campaigns:
+                self._campaigns[cid] = camp
+                n += 1
+        return n
+
     # ─ declared knowledge at install (the board's only standing facts) ───
 
     def initialize(self, board: Board) -> None:

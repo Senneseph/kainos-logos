@@ -389,6 +389,73 @@ def narrative() -> Space:
         "citation identical",
     )
 
+
+    # [16] persistence: worlds outlive the process, byte-deterministic,
+    # with exact RNG continuation (twin reloads roll identically).
+    # Every provision is ledgered (op counter), so identity is checked at
+    # the same ledger point: the reloaded world state must equal the live
+    # world state, and two machines holding the same file must roll the
+    # same next die.
+    import os
+    import tempfile
+    from pathlib import Path
+
+    from kainos.dnd import persist as P
+    from kainos.dnd.serve import Host
+
+    persist_ok = False
+    with tempfile.TemporaryDirectory() as td1, \
+            tempfile.TemporaryDirectory() as td2:
+        os.environ["KAINOS_TABLE_HOME"] = td1
+        h1 = Host()
+        try:
+            r = h1.route_post(
+                "/campaigns",
+                {"name": "Persistence Pin", "edition": "dnd-5e", "seed": 16})
+            cid = r["cid"]
+            h1.route_post(f"/campaigns/{cid}/pcs",
+                          {"name": "Ozric", "class": "Fighter",
+                           "level": 3, "race": "Human"})
+            sp = h1.route_post(f"/campaigns/{cid}/npcs",
+                               {"monster": "goblin", "count": 1})
+            label = sp["npcs"][0]["label"]
+            h1.route_post(f"/campaigns/{cid}/encounter",
+                          {"npcs": [label], "location": "the bridge",
+                           "time": "dusk"})
+            h1.route_post(f"/campaigns/{cid}/attack",
+                          {"actor": "Ozric", "target": label})
+            h1.route_get(f"/campaigns/{cid}")  # ledger the final read
+            f1 = (P.worlds_dir(Path(td1)) / f"{cid}.json").read_bytes()
+            f1b = (P.worlds_dir(Path(td1)) / f"{cid}.json").read_bytes()
+            same_file = f1 == f1b and len(f1) > 100
+            # machine two: same home, fresh process-equivalent
+            h2 = Host()
+            s1 = json.dumps(h1.module.worlds()[cid].to_state(),
+                            sort_keys=True)
+            s2 = json.dumps(h2.module.worlds()[cid].to_state(),
+                            sort_keys=True)
+            same_state = s1 == s2
+            d2 = h2.route_post(f"/campaigns/{cid}/dice", {"expr": "d20"})
+            # machine three: a COPY of that world file, other home
+            os.environ["KAINOS_TABLE_HOME"] = td2
+            (Path(td2) / "worlds").mkdir(parents=True)
+            (Path(td2) / "worlds" / f"{cid}.json").write_bytes(f1)
+            h3 = Host()
+            s3 = json.dumps(h3.module.worlds()[cid].to_state(),
+                            sort_keys=True)
+            d3 = h3.route_post(f"/campaigns/{cid}/dice", {"expr": "d20"})
+            same_roll = json.dumps(d2, sort_keys=True) == \
+                json.dumps(d3, sort_keys=True)
+            persist_ok = (same_file and same_state and s3 == s2
+                          and same_roll)
+        finally:
+            os.environ.pop("KAINOS_TABLE_HOME", None)
+        _check(
+        16,
+        persist_ok,
+        "persistence: world bytes deterministic, reloaded brief identical, "
+        "RNG state continues exactly (twin reloads roll identically)")
+
     return s
 
 
@@ -418,7 +485,7 @@ class E7_DndExperiment:
         "table op-for-op"
     )
     metric = "passed narrative checks (of 14)"
-    threshold = "== 15"
+    threshold = "== 16"
 
     def run(self) -> Result:
         import os
@@ -436,7 +503,7 @@ class E7_DndExperiment:
                      "music), OGC pack + pinned SRD 5.2.1 rulebook with "
                      "span citations, host and LLM trigger/narrate only"),
             "commit": commit,
-            "passed": passed == 15,
+            "passed": passed == 16,
         }
         out = default_results_dir()
         out.mkdir(parents=True, exist_ok=True)
@@ -444,7 +511,7 @@ class E7_DndExperiment:
         evidence.write_text(json.dumps(ev, indent=1, sort_keys=True) + "\n")
         return Result(
             name=self.name,
-            passed=passed == 15,
+            passed=passed == 16,
             value=float(passed),
             evidence=[evidence],
         )
@@ -455,11 +522,11 @@ def main() -> int:
     passed = sum(1 for _, ok, _ in _RESULTS if ok)
     for n, ok, label in _RESULTS:
         mark = "PASS" if ok else "FAIL"
-        print(f"  [{n:2d}/15] {mark} - {label}")
-    if passed != 15:
-        print(f"\ne7.dnd FAILED: {passed}/15")
+        print(f"  [{n:2d}/16] {mark} - {label}")
+    if passed != 16:
+        print(f"\ne7.dnd FAILED: {passed}/16")
         return 1
-    print("\ne7.dnd CLEAN: 15/15 (the module is the table: DM/NPC/scene/music, "
+    print("\ne7.dnd CLEAN: 16/16 (the module is the table: DM/NPC/scene/music, "
           "deterministic, host+LLM trigger and narrate only)")
     return 0
 

@@ -515,6 +515,55 @@ def music_wav(card: dict) -> bytes:
     return w.getvalue()
 
 
+# ── world (de)serialization — deterministic, rng state round-trips ──────
+
+_ACTOR_FIELDS = ("label", "kind", "hp", "max_hp", "ac", "alive", "conditions",
+                 "death_fails", "death_saves_ok", "initiative", "abilities",
+                 "prof")
+
+
+def actor_to_state(a: Actor) -> dict:
+    d = {k: getattr(a, k) for k in _ACTOR_FIELDS}
+    d["conditions"] = list(d["conditions"])
+    d["abilities"] = dict(d["abilities"])
+    if isinstance(a, Pc):
+        d.update(pc_cls=a.cls, pc_level=a.level, pc_race=a.race,
+                 pc_name=a.name, pc_skills=list(a.skills))
+    else:
+        m = a  # narrowed for attr reads
+        assert isinstance(m, MonsterNpc)
+        d.update(npc_template=m.template, npc_name=m.name,
+                 npc_personality=list(m.personality), npc_cr=m.cr)
+    return d
+
+
+def actor_from_state(d: dict) -> Actor:
+    a: Actor
+    if "pc_cls" in d:
+        a = Pc.__new__(Pc)
+        object.__setattr__(a, "name", d["pc_name"])
+        object.__setattr__(a, "cls", d["pc_cls"])
+        object.__setattr__(a, "level", int(d["pc_level"]))
+        object.__setattr__(a, "race", d["pc_race"])
+        object.__setattr__(a, "skills", list(d["pc_skills"]))
+    else:
+        a = MonsterNpc.__new__(MonsterNpc)
+        object.__setattr__(a, "name", d["npc_name"])
+        object.__setattr__(a, "personality", list(d["npc_personality"]))
+        object.__setattr__(a, "cr", d["npc_cr"])
+        object.__setattr__(a, "template", d["npc_template"])
+        # xp is a pure function of cr — recompute, don't trust the file
+        object.__setattr__(a, "xp", _xp_for_cr(d["npc_cr"]))
+    for k in _ACTOR_FIELDS:
+        v = d[k]
+        if k == "conditions":
+            v = list(v)
+        elif k == "abilities":
+            v = dict(v)
+        object.__setattr__(a, k, v)
+    return a
+
+
 # ── the campaign (module-private world) ──────────────────────────────────
 
 
@@ -536,6 +585,67 @@ class Campaign:
     def op(self) -> int:
         self.seq += 1
         return self.seq
+
+    # ── persistence (the world is the module's to serialize) ────────────
+    def to_state(self) -> dict:
+        st: dict = {
+            "v": 1, "cid": self.cid, "name": self.name, "edition": self.edition,
+            "seed": int(self.seed), "seq": int(self.seq),
+            "closed": bool(self.closed), "outcome": self.outcome,
+            "rng": list(self.rng.getstate()),   # [version, [ints], gauss]
+            "pcs": [actor_to_state(p) for p in self.pcs],
+            "npcs": [actor_to_state(n) for n in self.npcs.values()],
+            "history": [dict(h) for h in self.history],
+        }
+        e = self.encounter
+        if e is not None:
+            st["encounter"] = {
+                "location": e.location, "time": e.time, "weather": e.weather,
+                "mood": e.mood, "round": int(e.round),
+                "turn": list(e.turn), "turn_idx": int(e.turn_idx),
+                "log": [dict(l) for l in e.log], "status": e.status,
+            }
+        return st
+
+    @classmethod
+    def from_state(cls, d: dict) -> Campaign:
+        c = cls.__new__(cls)
+        c.cid = d["cid"]
+        c.name = d["name"]
+        c.edition = d["edition"]
+        c.seed = int(d["seed"])
+        rng = random.Random()
+        vers, ints, gauss = d["rng"]
+        rng.setstate((int(vers), tuple(int(x) for x in ints), gauss))
+        c.rng = rng
+        c.seq = int(d["seq"])
+        c.closed = bool(d["closed"])
+        c.outcome = d.get("outcome")
+        c.pcs = [actor_from_state(x) for x in d.get("pcs", [])]
+        c.npcs = {x["label"]: actor_from_state(x) for x in d.get("npcs", [])}
+        c.history = [dict(h) for h in d.get("history", [])]
+        es = d.get("encounter")
+        if es:
+            e = Encounter.__new__(Encounter)
+            e.rng = c.rng
+            e.location = es["location"]
+            e.time = es["time"]
+            e.weather = es["weather"]
+            e.mood = es["mood"]
+            e.round = int(es["round"])
+            e.turn = list(es["turn"])
+            e.turn_idx = int(es["turn_idx"])
+            e.log = [dict(l) for l in es["log"]]
+            e.status = es.get("status")
+            e.pcs = c.pcs              # same actor objects as the campaign
+            e.npcs = list(c.npcs.values())
+            c.encounter = e
+        else:
+            c.encounter = None
+        return c
+
+
+
 
     def dm_brief(self) -> dict:
         e = self.encounter

@@ -35,6 +35,12 @@ from kainos.module.space import Space
 # ── the OGC pack ───────────────────────────────────────────────────────────
 
 
+@pytest.fixture(autouse=True)
+def _isolated_table_home(tmp_path, monkeypatch) -> None:
+    """Hosts persist worlds; tests never touch the real table home."""
+    monkeypatch.setenv("KAINOS_TABLE_HOME", str(tmp_path / "table-home"))
+
+
 def test_pack_verifies_against_manifest() -> None:
     ver = dndata.verify_pack()
     assert ver["ok"]
