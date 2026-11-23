@@ -1,10 +1,10 @@
 {
- "commit": "54f4b51",
+ "commit": "8a9d379",
  "checks": [
   {
    "n": 1,
    "ok": true,
-   "label": "codex pin: legal-doom @ a1f223aba9d7, store 617312256 B"
+   "label": "codex pin: legal-doom @ 1aa922d24a76, store 617476096 B"
   },
   {
    "n": 2,
