@@ -86,7 +86,7 @@
    "ok": true
   }
  ],
- "commit": "8a9d379",
+ "commit": "7ffa92a",
  "note": "ADR-0022/0023: the module is the table (DM/NPC/scene/music), OGC pack + pinned SRD 5.2.1 rulebook with span citations, host and LLM trigger/narrate only",
  "passed": true
 }

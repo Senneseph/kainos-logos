@@ -1,6 +1,6 @@
 {
   "config": {
-    "commit": "unknown",
+    "commit": "7ffa92a",
     "dataset_hash": null,
     "metric": "passed narrative checks (of 12)",
     "seed": 0,
@@ -12,7 +12,7 @@
   "hypothesis": "the legal-doom codex becomes a first-class module of the platform: declared capabilities over ONE consult() home, the codex pin on its private board, span-locked citations on every finding, the state-isolation redline (FL answers never cite TN and vice versa), a local-only private-document lane whose term quotes are verbatim slices of the document, given-date determinism, named gaps, operation modes (one answer, three rooms, byte-identical law layer), and consented cross-module delivery with a reversible rollback",
   "metric": "passed narrative checks (of 12)",
   "name": "e7.legal",
-  "passed": false,
+  "passed": true,
   "skipped": false,
   "threshold": "== 12",
   "value": 12.0
