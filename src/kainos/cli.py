@@ -35,6 +35,20 @@ from kainos.agenda import (
     pull,
     push,
 )
+from kainos.agenda.identities import check_scope, load_personas
+from kainos.agenda.workflow import (
+    InvalidTransition,
+    approve,
+    decompose,
+    emergency_help,
+    goal_close,
+    hold_meeting,
+    milestone_approve,
+    milestone_meeting,
+    propose,
+    start_task,
+    task_report,
+)
 from kainos.codex.explain import explain
 from kainos.codex.models import Assertion, EpistemicState
 from kainos.codex.sqlite import SqliteCodexStore
@@ -162,6 +176,60 @@ def _agenda(args) -> int:
             report = migrate_op(store, OpClient(args.op, token))
             print(f"migrate op: {report}")
             return 0
+        if args.command == "workflow":
+            cmd = args.wf_command
+            try:
+                if cmd == "propose":
+                    proj = _must_project(store, args.project)
+                    wf = propose(store, proj, args.title, args.proposer)
+                    print(f"workflow {wf}: proposed ({args.proposer})")
+                elif cmd == "meeting":
+                    parts = [p.strip() for p in args.participants.split(",") if p.strip()]
+                    hold_meeting(store, args.workflow, parts, args.notes)
+                    print(f"workflow {args.workflow}: meeting held ({len(parts)} participants)")
+                elif cmd == "approve":
+                    approve(store, args.workflow, args.approver)
+                    print(f"workflow {args.workflow}: approved by {args.approver}")
+                elif cmd == "decompose":
+                    milestones = _parse_milestones(args.milestones)
+                    decompose(store, args.workflow, milestones)
+                    print(f"workflow {args.workflow}: decomposed ({sum(len(v) for v in milestones.values())} tasks)")
+                elif cmd == "start":
+                    start_task(store, args.workflow, args.task)
+                    print(f"workflow {args.workflow}: {args.task} started")
+                elif cmd == "report":
+                    task_report(store, args.workflow, args.task, args.ok, args.detail)
+                    print(f"workflow {args.workflow}: {args.task} reported ok={args.ok}")
+                elif cmd == "milestone-meeting":
+                    parts = [p.strip() for p in args.participants.split(",") if p.strip()]
+                    milestone_meeting(store, args.workflow, args.milestone, parts)
+                    print(f"workflow {args.workflow}: milestone meeting ({args.milestone})")
+                elif cmd == "milestone-approve":
+                    milestone_approve(store, args.workflow, args.milestone, args.approver)
+                    print(f"workflow {args.workflow}: milestone {args.milestone} approved by {args.approver}")
+                elif cmd == "close":
+                    goal_close(store, args.workflow, args.approver, args.narrative)
+                    print(f"workflow {args.workflow}: goal closed by {args.approver}")
+                elif cmd == "help":
+                    emergency_help(store, args.workflow, args.identity, args.reason)
+                    print(f"workflow {args.workflow}: emergency help requested by {args.identity}")
+            except InvalidTransition as e:
+                print(f"refused: {e}", file=sys.stderr)
+                return 1
+            return 0
+        if args.command == "identity":
+            if args.identity_command == "list":
+                personas = load_personas()
+                for name in sorted(personas):
+                    persona = personas[name]
+                    print(f"{name}\t{persona.role}\t{persona.theme}")
+                return 0
+            if args.identity_command == "check":
+                proj = _must_project(store, args.project)
+                result = check_scope(proj, args.persona, args.role, path=args.path, command=args.check_command)
+                print(("ALLOW " if result.allowed else "DENY  ") + result.reason)
+                return 0 if result.allowed else 1
+            return 2
         return 2
     finally:
         store.close()
@@ -170,6 +238,23 @@ def _agenda(args) -> int:
 def _stale_of(store: AgendaStore) -> set[str]:
     known = set(store.stale_ids())
     return {p.id for p in store.list_projects(include_stale=True)} - known
+
+
+def _must_project(store: AgendaStore, project_id: str):
+    proj = store.get_project(project_id)
+    if proj is None:
+        raise CliError(f"unknown project {project_id!r} (run `agenda ingest` first)")
+    return proj
+
+
+def _parse_milestones(spec: str) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for part in spec.split("|"):
+        if not part.strip():
+            continue
+        m, _, ts = part.partition(":")
+        out[m.strip()] = [t.strip() for t in ts.split(";") if t.strip()]
+    return out
 
 
 def _corpus(args) -> int:
@@ -255,6 +340,69 @@ def build_parser() -> argparse.ArgumentParser:
     pop.add_argument("--op", default="http://localhost:8080", help="OpenProject base URL")
     pop.add_argument("--token", default=None, help="OpenProject API token (or env OP_API_TOKEN)")
     pop.add_argument("--db", default="data/agenda.sqlite")
+
+    aw = a.add_parser("workflow", help="the Project Attack Pattern (propose/meeting/approve/decompose/...)")
+    ws = aw.add_subparsers(dest="wf_command", required=True)
+    pw = ws.add_parser("propose")
+    pw.add_argument("--project", required=True)
+    pw.add_argument("--title", required=True)
+    pw.add_argument("--proposer", default="bogey")
+    pw.add_argument("--db", default="data/agenda.sqlite")
+    pm = ws.add_parser("meeting")
+    pm.add_argument("--workflow", type=int, required=True)
+    pm.add_argument("--participants", required=True, help="comma-separated identity names")
+    pm.add_argument("--notes", default="")
+    pm.add_argument("--db", default="data/agenda.sqlite")
+    pa = ws.add_parser("approve")
+    pa.add_argument("--workflow", type=int, required=True)
+    pa.add_argument("--approver", required=True, help="the owner seat (Ziv) or an autonomy rule")
+    pa.add_argument("--db", default="data/agenda.sqlite")
+    pd = ws.add_parser("decompose")
+    pd.add_argument("--workflow", type=int, required=True)
+    pd.add_argument("--milestones", required=True, help="M1:t1;t2|M2:t1 (tasks semicolon-separated)")
+    pd.add_argument("--db", default="data/agenda.sqlite")
+    ps = ws.add_parser("start")
+    ps.add_argument("--workflow", type=int, required=True)
+    ps.add_argument("--task", required=True, help="task reference")
+    ps.add_argument("--db", default="data/agenda.sqlite")
+    pr = ws.add_parser("report")
+    pr.add_argument("--workflow", type=int, required=True)
+    pr.add_argument("--task", required=True)
+    pr.add_argument("--ok", action="store_true")
+    pr.add_argument("--detail", default="")
+    pr.add_argument("--db", default="data/agenda.sqlite")
+    pmm = ws.add_parser("milestone-meeting")
+    pmm.add_argument("--workflow", type=int, required=True)
+    pmm.add_argument("--milestone", required=True)
+    pmm.add_argument("--participants", required=True)
+    pmm.add_argument("--db", default="data/agenda.sqlite")
+    pma = ws.add_parser("milestone-approve")
+    pma.add_argument("--workflow", type=int, required=True)
+    pma.add_argument("--milestone", required=True)
+    pma.add_argument("--approver", required=True)
+    pma.add_argument("--db", default="data/agenda.sqlite")
+    pc = ws.add_parser("close")
+    pc.add_argument("--workflow", type=int, required=True)
+    pc.add_argument("--approver", required=True)
+    pc.add_argument("--narrative", required=True)
+    pc.add_argument("--db", default="data/agenda.sqlite")
+    ph = ws.add_parser("help")
+    ph.add_argument("--workflow", type=int, required=True)
+    ph.add_argument("--identity", required=True)
+    ph.add_argument("--reason", required=True)
+    ph.add_argument("--db", default="data/agenda.sqlite")
+
+    aid = a.add_parser("identity", help="identity roster + scope dry-run")
+    ids = aid.add_subparsers(dest="identity_command", required=True)
+    ip = ids.add_parser("list", help="list the persona roster")
+    ip.add_argument("--db", default="data/agenda.sqlite")
+    ic = ids.add_parser("check", help="scope dry-run: may this identity touch this path/command here?")
+    ic.add_argument("--project", required=True)
+    ic.add_argument("--persona", required=True)
+    ic.add_argument("--role", required=True)
+    ic.add_argument("--path", default=None)
+    ic.add_argument("--command", default=None, dest="check_command", help="the command to test (dest renamed: --command would clobber the subcommand)")
+    ic.add_argument("--db", default="data/agenda.sqlite")
 
     cp = domains.add_parser("corpus", help="white-matter corpus export (04-W0)")
     csub = cp.add_subparsers(dest="command", required=True)

@@ -51,6 +51,18 @@ CREATE TABLE IF NOT EXISTS tasks (
   updated TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id, status);
+CREATE TABLE IF NOT EXISTS workflows (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  stage TEXT NOT NULL,
+  proposer TEXT NOT NULL,
+  approver TEXT,
+  detail TEXT NOT NULL DEFAULT '{}',
+  created TEXT NOT NULL,
+  updated TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_wf_project ON workflows(project_id, stage);
 CREATE TABLE IF NOT EXISTS sync (
   mirror TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -198,6 +210,68 @@ class AgendaStore:
 
     def set_task_kb(self, task_id: int, kb_id: int) -> None:
         self._db.execute("UPDATE tasks SET kb_id = ?, updated = ? WHERE id = ?", (kb_id, _now(), task_id))
+        self._db.commit()
+
+    # ------------------------------------------------------------ workflows
+
+    def create_workflow(self, project_id: str, title: str, proposer: str) -> int:
+        now = _now()
+        cur = self._db.execute(
+            "INSERT INTO workflows (project_id, title, stage, proposer, approver, detail, created, updated)"
+            " VALUES (?, ?, 'proposal', ?, NULL, '{}', ?, ?)",
+            (project_id, title, proposer, now, now),
+        )
+        self._db.commit()
+        assert cur.lastrowid is not None
+        return int(cur.lastrowid)
+
+    def get_workflow(self, wf_id: int) -> dict[str, Any] | None:
+        row = self._db.execute("SELECT * FROM workflows WHERE id = ?", (wf_id,)).fetchone()
+        if row is None:
+            return None
+        d = dict(row)
+        d["detail"] = json.loads(d["detail"])
+        return d
+
+    def list_workflows(self, project_id: str | None = None, stage: str | None = None) -> list[dict[str, Any]]:
+        q = "SELECT * FROM workflows"
+        conds: list[str] = []
+        args: list[Any] = []
+        if project_id:
+            conds.append("project_id = ?")
+            args.append(project_id)
+        if stage:
+            conds.append("stage = ?")
+            args.append(stage)
+        if conds:
+            q += " WHERE " + " AND ".join(conds)
+        q += " ORDER BY id"
+        out = []
+        for r in self._db.execute(q, args).fetchall():
+            d = dict(r)
+            d["detail"] = json.loads(d["detail"])
+            out.append(d)
+        return out
+
+    def update_workflow(
+        self,
+        wf_id: int,
+        stage: str | None = None,
+        approver: str | None = None,
+        detail: dict[str, Any] | None = None,
+    ) -> None:
+        """Set stage/approver and merge detail (dict merge; lists replace)."""
+        wf = self.get_workflow(wf_id)
+        if wf is None:
+            raise KeyError(f"no workflow {wf_id}")
+        if detail is not None:
+            merged = {**wf["detail"], **detail}
+            wf["detail"] = merged
+        self._db.execute(
+            "UPDATE workflows SET stage = COALESCE(?, stage), approver = COALESCE(?, approver),"
+            " detail = ?, updated = ? WHERE id = ?",
+            (stage, approver, _canonical(wf["detail"]), _now(), wf_id),
+        )
         self._db.commit()
 
     def get_task_by_reference(self, reference: str) -> dict[str, Any] | None:
