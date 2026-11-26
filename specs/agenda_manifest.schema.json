@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kainos/agenda/1",
+  "title": "Kainos Agenda project manifest — v1",
+  "description": "The per-project syllabus of the built-in PM (02 §1). A project's manifest binds its identity scope: which roles may work it, with which capabilities, in which file/command scope. Out-of-scope calls are ledgered violation events, never executed (02 §3). Goals and constraints are the attack-pattern's starting facts; autonomy_rules are the owner-approved standing permissions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "kind"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "description": "Stable slug, unique across the world tree (kebab-case)." },
+    "name": { "type": "string", "minLength": 1, "description": "Display name." },
+    "path": { "type": "string", "description": "Local path (kind: repo|note|infra). One of path|url." },
+    "url": { "type": "string", "description": "Remote URL (kind: remote). One of path|url." },
+    "remote": { "type": "string", "description": "Upstream remote URL for a local repo, if any." },
+    "head": { "type": "string", "description": "Git HEAD at last scan (metadata; the pin for code is the devcodex content hash)." },
+    "kind": { "enum": ["repo", "remote", "note", "infra", "world"], "description": "repo = local git repo; remote = GitHub (or other) repo not local; note/infra = non-repo dir on the shelf; world = the root project." },
+    "parent_id": { "type": "string", "description": "Parent project id in the world tree (default: the world)." },
+    "workstream_ref": { "type": "string", "description": "Program workstream reference (01-07), if this project IS a workstream." },
+    "goals": { "type": "array", "items": { "type": "string" }, "description": "Stated goals; each becomes a backlog task on mirror push." },
+    "constraints": { "type": "array", "items": { "type": "string" }, "description": "Binding constraints carried into every meeting's context." },
+    "autonomy_rules": { "type": "array", "items": { "type": "string" }, "description": "Owner-approved standing permissions (what may proceed without HITL)." },
+    "identities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["persona", "role"],
+        "properties": {
+          "persona": { "type": "string", "description": "Persona file id (e.g. mr-meeseeks)." },
+          "role": { "enum": ["planner", "developer", "tester", "evaluator", "runner", "narrator", "user"], "description": "The role the persona plays in THIS project (02 §3)." },
+          "file_scope": { "type": "array", "items": { "type": "string" }, "description": "Path prefixes this role may touch (default: none)." },
+          "command_scope": { "type": "array", "items": { "type": "string" }, "description": "Command prefixes this role may run (default: none)." }
+        }
+      },
+      "description": "The identity scope for this project — the syllabus of who may do what here."
+    }
+  }
+}

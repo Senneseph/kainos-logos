@@ -1104,3 +1104,75 @@ bench `e7.legal` check **[12]** (all three rooms byte-identical on the
 law layer, mode-tagged briefs, `compare` verbatim+hashed, unknown mode
 is a named `CapabilityGap`) raising the experiment to **12/12**; runner
 gains nothing new (e7.legal already registered).
+
+---
+
+## ADR-0031: Agenda — the built-in PM of record, with the identity-scope and Kanboard-reconciliation contracts (owner reorder, 2026-11-26)
+
+**Context.** The owner's reorder: "the agenda/PM module is the first
+build — before we get too far," and it must track Kainos-Logos's own
+work (every project on the shelf in one instance; the platform tracking
+itself, made literal). MRM36 (`senneseph/MRM36`) supplies the workflow
+shape (Project Attack Pattern), the roster theme (Bots Master), and the
+runner pattern; the board of record must be durable and re-checkable,
+which MRM36's in-memory state is not. Kanboard (self-hosted, v1.2.58 on
+the shelf, S0.2) is the human-facing view; OpenProject is a migration
+source only.
+
+**Decision.** `kainos.agenda` is a built-in module (not a standalone
+repo — it is the platform's own memory):
+
+- **The world tree.** `ingest_projects` over `~/Projects` (git repos →
+  `repo` with remote+HEAD; non-repos → `note`/`infra`; git-repo
+  sub-repos join as children — this is how `mod-kl`'s legal-doom /
+  mathematics / retarb / estate hang under the shelf) and over the
+  `senneseph` GitHub account (public API, no secrets; first-party in,
+  forks out by default; include/exclude declared by the caller). A
+  local checkout wins over its remote original (working copy = source
+  of truth; same-slug collision). Ids are unique by construction
+  (slug collisions disambiguate with the parent's slug — the
+  two-`STYLE-GUIDE` repos case).
+- **The manifest = the syllabus.** Every project carries a
+  `kainos/agenda/1` manifest; `.kainos/agenda.json` in the project dir
+  is where the owner binds **identity scope**: per project, which
+  persona plays which role, with which `file_scope` and
+  `command_scope`. Empty scope means deny. (Enforcement — the
+  out-of-scope call as a ledgered `scope_violation` that is never
+  executed — lands with the S1b runner; the model and store are ready
+  now.)
+- **The store is the record.** SQLite (projects, tasks, sync, events).
+  The **events table is the ledger**: replaying it rebuilds the board;
+  nothing is ever silently deleted. Staleness is **per scan-source**
+  (a local re-scan cannot stale the GitHub projects and vice versa).
+  All mutations commit (regression-tested across reopen).
+- **Idempotency is the contract.** Re-scans with no drift emit zero
+  events; drift emits `project_updated` with the changed fields;
+  gone projects become `project_stale`. Mirror re-syncs with no drift
+  make zero write calls (asserted). Humanside board edits are pulled
+  back keyed on task reference (module tasks) or board task id
+  (humanside tasks) — a second pull is a no-op.
+- **Kanboard is a mirror, not the record.** One-way module → Kanboard
+  (project → board; goal → task with stable reference), Kanboard →
+  module for human edits. The adapter speaks the v1.2.58 JsonRPC
+  contract exactly as deployed (S0.2): plain camelCase methods, Basic
+  auth `jsonrpc:<token>`, `false`-returns normalized, and the
+  identifier law (alphanumeric only — dashes rejected **silently**).
+  The ledger (program/07) rows this PHP deployment as interim: the TS
+  agenda service re-implements the same contract and the container
+  retires.
+- **OpenProject** is migration source only (`kainos agenda migrate op`
+  — additive, idempotent by `op-<id>` reference), then retired.
+
+- **Gates:** `tests/test_module_agenda.py` (15: scan kinds + tree,
+  slug-collision disambiguation, ingest idempotency + drift fields,
+  manifest identity-scope merge + deny-by-default, per-source
+  staleness, GitHub fork/include/exclude rules, mirror push
+  idempotency (zero write calls on no-drift), humanside pull
+  idempotency, humanside close, OP migration additive+idempotent, bad
+  path/manifest handling, store persistence across reopen,
+  identifier rules); **live run 2026-11-26: 86 projects ingested
+  (50 local + 36 GitHub) and mirrored to the live Kanboard; the
+  repeat push is 86 unchanged, zero writes.** Bench `e7.agenda`
+  (the full attack-pattern narrative + twin-run) registers with S1b,
+  when the workflow/runner/identities land.
+

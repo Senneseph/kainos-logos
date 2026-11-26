@@ -25,11 +25,21 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from kainos.corpus import export_corpus, verify_corpus
+from kainos.agenda import (
+    AgendaStore,
+    KanboardClient,
+    OpClient,
+    ingest_github,
+    ingest_local,
+    migrate_op,
+    pull,
+    push,
+)
 from kainos.codex.explain import explain
 from kainos.codex.models import Assertion, EpistemicState
 from kainos.codex.sqlite import SqliteCodexStore
 from kainos.codex.store import CodexStore
+from kainos.corpus import export_corpus, verify_corpus
 from kainos.harness.report import render
 from kainos.harness.runner import (
     Result,
@@ -57,6 +67,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.domain == "corpus":
             return _corpus(args)
+        if args.domain == "agenda":
+            return _agenda(args)
         if args.domain == "ir":
             return _ir_validate(args.file)
         if args.domain == "experiment":
@@ -106,6 +118,58 @@ def main(argv: Sequence[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("interrupted", file=sys.stderr)
         return 130
+
+
+def _agenda(args) -> int:
+    """``kainos agenda ingest|projects|events|mirror|migrate`` (02 spec)."""
+    import os
+
+    store = AgendaStore(args.db)
+    try:
+        if args.command == "ingest":
+            counts = ingest_local(store, Path(args.root))
+            print(f"ingest local[{args.root}]: {counts}")
+            if args.github:
+                inc = tuple(s.strip() for s in args.github_include.split(",")) if args.github_include else None
+                exc = tuple(s.strip() for s in args.github_exclude.split(",")) if args.github_exclude else ()
+                gcounts = ingest_github(store, args.github, include=inc, exclude=exc)
+                print(f"ingest github[{args.github}]: {gcounts}")
+            return 0
+        if args.command == "projects":
+            for p in store.list_projects(include_stale=args.stale):
+                flag = " [stale]" if (args.stale and p.id in _stale_of(store)) else ""
+                extra = f" head={p.head[:8]}" if p.head else ""
+                extra += f" remote={p.remote}" if p.remote else ""
+                print(f"{p.id}\t{p.kind}\t{p.name}{extra}{flag}")
+            return 0
+        if args.command == "events":
+            for e in store.events(project_id=args.project, name=args.name, limit=args.limit):
+                detail = json.dumps(e.detail, sort_keys=True)
+                print(f"{e.id}\t{e.name}\t{e.project_id}\t{detail}")
+            return 0
+        if args.command == "mirror":
+            token = args.token or os.environ.get("KANBOARD_API_TOKEN", "")
+            if not token:
+                raise CliError("no Kanboard token (--token or KANBOARD_API_TOKEN)")
+            client = KanboardClient(args.kanboard, token)
+            report = push(store, client) if args.mirror_command == "push" else pull(store, client)
+            print(f"mirror {args.mirror_command}: {report}")
+            return 0
+        if args.command == "migrate":
+            token = args.token or os.environ.get("OP_API_TOKEN", "")
+            if not token:
+                raise CliError("no OpenProject token (--token or OP_API_TOKEN)")
+            report = migrate_op(store, OpClient(args.op, token))
+            print(f"migrate op: {report}")
+            return 0
+        return 2
+    finally:
+        store.close()
+
+
+def _stale_of(store: AgendaStore) -> set[str]:
+    known = set(store.stale_ids())
+    return {p.id for p in store.list_projects(include_stale=True)} - known
 
 
 def _corpus(args) -> int:
@@ -161,6 +225,36 @@ def build_parser() -> argparse.ArgumentParser:
     pd = csub.add_parser("dump", help="dump the store as {terms, assertions} JSON")
     pd.add_argument("--out", help="write to this file instead of stdout")
     pd.add_argument("--db", default=DEFAULT_DB)
+
+    ag = domains.add_parser("agenda", help="built-in PM of record (world tree, Kanboard mirror, OP migration)")
+    a = ag.add_subparsers(dest="command", required=True)
+    ai = a.add_parser("ingest", help="scan ~/Projects (+ GitHub) into the world tree; idempotent")
+    ai.add_argument("--root", default=str(Path.home() / "Projects"), help="projects root (default: ~/Projects)")
+    ai.add_argument("--github", default=None, help="also scan this GitHub account (public API)")
+    ai.add_argument("--github-include", default=None, help="comma list: only these repos (also forces included forks)")
+    ai.add_argument("--github-exclude", default=None, help="comma list: never these repos")
+    ai.add_argument("--db", default="data/agenda.sqlite")
+    ap = a.add_parser("projects", help="list world-tree projects")
+    ap.add_argument("--stale", action="store_true", help="include stale projects")
+    ap.add_argument("--db", default="data/agenda.sqlite")
+    ae = a.add_parser("events", help="query the ledger")
+    ae.add_argument("--project", default=None)
+    ae.add_argument("--name", default=None)
+    ae.add_argument("--limit", type=int, default=50)
+    ae.add_argument("--db", default="data/agenda.sqlite")
+    am = a.add_parser("mirror", help="sync the Kanboard mirror")
+    ms = am.add_subparsers(dest="mirror_command", required=True)
+    for cmd, helpt in (("push", "module -> Kanboard (idempotent deltas)"), ("pull", "Kanboard -> module (human edits)")):
+        pm = ms.add_parser(cmd, help=helpt)
+        pm.add_argument("--kanboard", default="http://localhost:8085")
+        pm.add_argument("--token", default=None, help="Kanboard app API token (or env KANBOARD_API_TOKEN)")
+        pm.add_argument("--db", default="data/agenda.sqlite")
+    amig = a.add_parser("migrate", help="one-time migration from a source")
+    migs = amig.add_subparsers(dest="migrate_source", required=True)
+    pop = migs.add_parser("op", help="import OpenProject (migration source only, then retired)")
+    pop.add_argument("--op", default="http://localhost:8080", help="OpenProject base URL")
+    pop.add_argument("--token", default=None, help="OpenProject API token (or env OP_API_TOKEN)")
+    pop.add_argument("--db", default="data/agenda.sqlite")
 
     cp = domains.add_parser("corpus", help="white-matter corpus export (04-W0)")
     csub = cp.add_subparsers(dest="command", required=True)

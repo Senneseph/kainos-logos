@@ -15,16 +15,15 @@ from __future__ import annotations
 import ast
 import json
 import re
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 __all__ = [
     "Tuple",
-    "harvest",
     "corpus_bytes",
     "export_corpus",
+    "harvest",
     "verify_corpus",
 ]
 
@@ -154,7 +153,7 @@ def _harvest_organ_docs(repo: Path) -> list[Tuple]:
     return out
 
 
-_ADR_RE = re.compile(r"^## (ADR-\d+) — (.+)$", re.M)
+_ADR_RE = re.compile(r"^## (ADR-\d+) — (.+)$", re.MULTILINE)
 
 
 def _harvest_adrs(repo: Path) -> list[Tuple]:
