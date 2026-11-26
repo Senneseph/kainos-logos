@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import hashlib
 import json
 import re as _re
@@ -17,6 +18,7 @@ from kainos.tutor.e635 import CONCEPTS_E635
 from kainos.tutor.e636 import CONCEPTS_E636, FROZEN, SCRIPT_HASH
 from kainos.tutor.mastery import reset_concepts
 from kainos.tutor.session import InfantRuntime, load_store
+from tests.conftest import official
 
 MARKER = "under the condition of the Riemann hypothesis"
 MARKER_VARIANT = "under the condition that"
@@ -180,6 +182,7 @@ def test_pre_s32_states_carry_e635_final() -> None:
     }
 
 
+@pytest.mark.skipif(not (official(FROZEN["seed"]).exists() and official(FROZEN["seed"].replace("e6.35-run1", "e6.36-run1")).exists()), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_unconditional_band_marker_census() -> None:
     """The S32 band is the UNCONDITIONAL band (the S20 posture,
     carried through S31): every one of the three new facts carries
@@ -194,7 +197,7 @@ def test_unconditional_band_marker_census() -> None:
     assert MARKER not in filed
     assert MARKER_VARIANT not in filed
     # the census on the seed store (the store speaks, not the hand)
-    seed = load_store(Path(FROZEN["seed"]))
+    seed = load_store(official(FROZEN["seed"]))
     seed_exact = sorted(
         a.id for a in seed.query()
         if a.id.startswith(("lemma:", "theorem:", "conjecture:"))
@@ -217,7 +220,7 @@ def test_unconditional_band_marker_census() -> None:
     assert seed_variant == ["lemma:conditional-def"]
     # the final store: the THREE new facts add NO marker, so the
     # census is byte-identical to the seed's
-    fin = load_store(Path(FROZEN["seed"].replace("e6.35-run1", "e6.36-run1")))
+    fin = load_store(official(FROZEN["seed"].replace("e6.35-run1", "e6.36-run1")))
     fin_exact = sorted(
         a.id for a in fin.query()
         if a.id.startswith(("lemma:", "theorem:", "conjecture:"))
@@ -296,11 +299,12 @@ def test_walls_bytes() -> None:
     assert FROZEN["honest_zero_bytes"] == {}
 
 
+@pytest.mark.skipif(not official(FROZEN["seed"]).exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_beds_match_the_python_reference() -> None:
     """The on-line bed rows re-derive from the STORE'S OWN WALKS
     (re-walked here independently of the brainstem's — the
     store-speaks rule)."""
-    store = load_store(Path(FROZEN["seed"]))
+    store = load_store(official(FROZEN["seed"]))
     # (a) the line-end marker census on the SEED's theorem facts:
     # 15 line end / 2 spot / 24 universal of 41 (the S31 final:
     # 14 + the seeded-line filing) — the S02:17 and S03:08
@@ -402,13 +406,14 @@ def test_lesson_phrases_are_house_voiced() -> None:
         assert "pi equals" not in text
 
 
+@pytest.mark.skipif(not official("bands/spec-e6.36.json").exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_offline_values_never_store_answers() -> None:
     """S32 brings NO new off-line value: expect.offline_watch is
     empty, and no off-line digit string floats into an on-line
     answer, a bed, or a wall (the one over eighty-nine is a
     decimal shadow of the CEILING, declared, never filed — the
     ceiling itself, the eighty-nine, is line content)."""
-    with open("bands/spec-e6.36.json", encoding="utf-8") as fh:
+    with open(official("bands/spec-e6.36.json"), encoding="utf-8") as fh:
         spec = json.load(fh)
     assert spec["expect"]["offline_watch"] == []
     on_line = list(FROZEN["derived_table"].values()) + list(FROZEN["beds_exact"].values())
@@ -418,6 +423,7 @@ def test_offline_values_never_store_answers() -> None:
         assert not _re.search(r"\d{10,}", v), "an off-line digit string must not live in an S32 wall"
 
 
+@pytest.mark.skipif(not official(FROZEN["seed"]).exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_seam_carry_and_semantic_seam() -> None:
     # the six carry rows (P6: byte-identical to the seed store):
     # the queue and its first lot, each session's opening pair
@@ -427,7 +433,7 @@ def test_seam_carry_and_semantic_seam() -> None:
     # the off-script standing check: the first lot of the queue,
     # byte-identical to the store's own declared record (the queue
     # stands untouched — the course adds no lot)
-    store = load_store(Path(FROZEN["seed"]))
+    store = load_store(official(FROZEN["seed"]))
     queue_fact = store.get("theorem:queue-declared")
     queue_byte = queue_fact.object if isinstance(queue_fact.object, str) else str(queue_fact.object)
     assert "the condition line" in queue_byte
@@ -660,12 +666,13 @@ def test_domain_sequences_are_control_one() -> None:
     assert "A" not in "".join(FROZEN["domain_sequence"].values()), "no ambiguous turn may hide in the letters (the loud-A rule)"
 
 
+@pytest.mark.skipif(not official(FROZEN["seed"]).exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_discovery_candidate_invariant_full_width() -> None:
     """The D8 gate at FULL width (the seed census must not settle an
     island): no bare island theorem id may exist in the seed store —
     the four candidates stay open of record (the store speaks, not
     the hand)."""
-    store = load_store(Path(FROZEN["seed"]))
+    store = load_store(official(FROZEN["seed"]))
     ids = {a.id for a in store.query() if a.id}
     for bare in ("theorem:riemann", "theorem:bsd", "theorem:beal", "theorem:p-vs-np", "theorem:p-eq-np"):
         assert bare not in ids, f"{bare}: a bare island theorem fact exists in the seed store"

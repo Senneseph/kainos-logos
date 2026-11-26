@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import hashlib
 import json
 from fractions import Fraction
@@ -41,6 +42,7 @@ from kainos.tutor.brainstem import (
 )
 from kainos.tutor.e618 import CONCEPTS_E618
 from kainos.tutor.e619 import FROZEN, SCRIPT_HASH
+from tests.conftest import official
 
 S15_LESSON_SLUGS = [s for _p, (_c, s, _k, _es, _d, _l) in S15_LESSONS.items()]
 
@@ -265,11 +267,12 @@ def test_beds_match_the_python_reference() -> None:
             assert rec_spots_a[p] == uni_spots_a[p] * Fraction(4, 5), f"A: the record is uniform x 4/5 past 2 (at {p})"
 
 
+@pytest.mark.skipif(not official("bands/spec-e6.19.json").exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_offline_values_never_store_answers() -> None:
     """S15 brings NO new off-line value: expect.offline_watch is
     empty, and no off-line witness floats into any on-line answer or
     wall."""
-    with open("bands/spec-e6.19.json", encoding="utf-8") as fh:
+    with open(official("bands/spec-e6.19.json"), encoding="utf-8") as fh:
         spec = json.load(fh)
     assert spec["expect"]["offline_watch"] == []
     watch = ["13.3586546916"]

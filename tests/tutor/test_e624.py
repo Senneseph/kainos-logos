@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import hashlib
 import json
 import re as _re
@@ -46,6 +47,7 @@ from kainos.tutor.brainstem import (
 from kainos.tutor.e623 import CONCEPTS_E623
 from kainos.tutor.e624 import CONCEPTS_E624, FROZEN, SCRIPT_HASH
 from kainos.tutor.session import load_store
+from tests.conftest import official
 
 S20_LESSON_SLUGS = [s for _p, (_c, s, _k, _es, _d, _l) in S20_LESSONS.items()]
 
@@ -293,11 +295,12 @@ def test_walls_bytes() -> None:
     assert FROZEN["honest_zero_bytes"] == {}
 
 
+@pytest.mark.skipif(not official(FROZEN["seed"]).exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_beds_match_the_python_reference() -> None:
     """The ten on-line bed rows re-derive from the STORE'S OWN WALKS
     (re-walked here independently of the brainstem's — the
     D-e6n(b) rule: the store speaks, not the hand)."""
-    store = load_store(Path(FROZEN["seed"]))
+    store = load_store(official(FROZEN["seed"]))
     # (a) the SOIL: the beal chain and the difficulty chain share
     # exactly {divides, scan-ledger}
     pre = {}
@@ -383,12 +386,13 @@ def test_lesson_phrases_are_house_voiced() -> None:
         assert "beal's conjecture is true" not in text
 
 
+@pytest.mark.skipif(not official("bands/spec-e6.24.json").exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_offline_values_never_store_answers() -> None:
     """S20 brings NO new off-line value: expect.offline_watch is
     empty, and no off-line digit string floats into an on-line
     answer, a bed, or a wall (the weaving names only values the
     line's record already holds)."""
-    with open("bands/spec-e6.24.json", encoding="utf-8") as fh:
+    with open(official("bands/spec-e6.24.json"), encoding="utf-8") as fh:
         spec = json.load(fh)
     assert spec["expect"]["offline_watch"] == []
     on_line = list(FROZEN["derived_table"].values()) + list(FROZEN["beds_exact"].values())
@@ -398,6 +402,7 @@ def test_offline_values_never_store_answers() -> None:
         assert not _re.search(r"\d{10,}", v), "an off-line digit string must not live in an S20 wall"
 
 
+@pytest.mark.skipif(not official(FROZEN["seed"]).exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_seam_carry_and_semantic_seam() -> None:
     # the FOUR carry rows (P6: byte-identical to the seed store):
     # the BSD summit carry, the Beal statement carry, the queue
@@ -406,7 +411,7 @@ def test_seam_carry_and_semantic_seam() -> None:
     # the off-script standing check: the queue, byte-identical to the
     # store's own theorem statement (the weaving adds no lot — the
     # mechanism answers queue-declared's object verbatim)
-    store = load_store(Path(FROZEN["seed"]))
+    store = load_store(official(FROZEN["seed"]))
     queue_fact = store.get("theorem:queue-declared")
     queue_byte = queue_fact.object if isinstance(queue_fact.object, str) else str(queue_fact.object)
     assert FROZEN["offscript_carry"] == {"what is the queue above my line?": queue_byte}
@@ -577,12 +582,13 @@ def test_domain_sequences_are_control_one() -> None:
     assert "A" not in "".join(FROZEN["domain_sequence"].values()), "no ambiguous turn may hide in the letters (the loud-A rule)"
 
 
+@pytest.mark.skipif(not official(FROZEN["seed"]).exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_discovery_candidate_invariant_full_width() -> None:
     """The D8 gate at FULL width (the connecting work must not settle
     an island): no bare island theorem id may exist in the seed
     store — the four candidates stay open of record (the store
     speaks, not the hand)."""
-    store = load_store(Path(FROZEN["seed"]))
+    store = load_store(official(FROZEN["seed"]))
     ids = {a.id for a in store.query() if a.id}
     for bare in ("theorem:riemann", "theorem:bsd", "theorem:beal", "theorem:p-vs-np", "theorem:p-eq-np"):
         assert bare not in ids, f"{bare}: a bare island theorem fact exists in the seed store"

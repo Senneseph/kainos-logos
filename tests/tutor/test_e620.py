@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import hashlib
 import json
 from fractions import Fraction
@@ -43,6 +44,7 @@ from kainos.tutor.brainstem import (
 )
 from kainos.tutor.e619 import CONCEPTS_E619
 from kainos.tutor.e620 import FROZEN, SCRIPT_HASH
+from tests.conftest import official
 
 S16_LESSON_SLUGS = [s for _p, (_c, s, _k, _es, _d, _l) in S16_LESSONS.items()]
 
@@ -304,11 +306,12 @@ def test_statement_is_the_cmi_verbatim() -> None:
     assert "order one of vanishing equals the rank one" in comp
 
 
+@pytest.mark.skipif(not official("bands/spec-e6.20.json").exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_offline_values_never_store_answers() -> None:
     """S16 brings NO new off-line value: expect.offline_watch is
     empty, the leading coefficient is named without its digits, and
     the carried 13.3586546916 never resurfaces in an S16 answer."""
-    with open("bands/spec-e6.20.json", encoding="utf-8") as fh:
+    with open(official("bands/spec-e6.20.json"), encoding="utf-8") as fh:
         spec = json.load(fh)
     assert spec["expect"]["offline_watch"] == []
     watch = ["13.3586546916", "0.3059997738"]

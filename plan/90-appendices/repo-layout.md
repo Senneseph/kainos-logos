@@ -8,6 +8,13 @@ execute) wins until this file is fixed.
 ```
 kainos-logos/
 ├── PROJECT_OVERVIEW.md            # the source document (read-only reference)
+│                                  # (2026-12-02 split note: the training /
+│                                  # math workstream — scripts/rh*, the tutor
+│                                  # band specs (bands/), the official phase-6
+│                                  # run stores — moved to the `mathematics`
+│                                  # repo; e6 code resolves them via
+│                                  # KAINOS_TRAINING_HOME. The `scripts/` tree
+│                                  # below predates that split.)
 ├── SUPPLEMENTAL_IDEAS.md          # supplemental design dialogue (read-only reference;
 │                                  # projection + recursive workspace — ADR-0011/0012)
 ├── plan/                          # the descriptive plan (why)

@@ -20,8 +20,13 @@ import pytest
 
 from tools.bandgen.control import run_control
 from tools.bandgen.spec import load_spec, structural_checks
+from tests.conftest import official
 
 SPEC = "bands/spec-e6.17.json"
+
+# the band spec moved to the mathematics workstream repo with the training
+# bands (2026-12-02); the whole module needs it
+pytestmark = pytest.mark.skipif(not official(SPEC).exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 
 
 def _norm(x):
@@ -33,7 +38,7 @@ def _norm(x):
 
 @pytest.fixture(scope="module")
 def spec() -> dict:
-    return load_spec(SPEC)
+    return load_spec(str(official(SPEC)))
 
 
 @pytest.fixture(scope="module")

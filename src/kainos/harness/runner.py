@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -226,18 +227,48 @@ def resolve(name: str) -> Experiment:
     raise LookupError(f"ambiguous experiment {name!r}: {', '.join(candidates)}")
 
 
+def _natural_key(key: str) -> tuple:
+    """Natural-order sort key: `e6.2` < `e6.10`."""
+
+    return tuple(int(part) if part.isdigit() else part for part in re.split(r"(\d+)", key))
+
+
+#: The e6 seed chain is NOT numeric in registry name: COURSE E (S31/S32 =
+#: e6.35/e6.36) was built before COURSE A (S22–S24 = e6.26–e6.28), and e6.26
+#: seeds from the e6.36 FINAL (1966). Run order follows build order (roadmap
+#: PRIZE-ISLANDS-TRACK; course-seeded-fibonacci-research.md) so a bare `--all`
+#: self-builds the official stores experiment by experiment.
+_E6_BUILD_ORDER = (
+    "e6.1", "e6.2", "e6.3", "e6.4", "e6.5", "e6.6", "e6.7", "e6.8", "e6.9",
+    "e6.10", "e6.11", "e6.12", "e6.13", "e6.14", "e6.15", "e6.16", "e6.17",
+    "e6.18", "e6.19", "e6.20", "e6.21", "e6.22", "e6.23", "e6.24", "e6.25",
+    "e6.35", "e6.36", "e6.26", "e6.27", "e6.28",
+)
+
+
+def _run_key(key: str) -> tuple:
+    """Execution order: phase-major; e6 in build order (seed chain); the rest
+    natural. Each e6 experiment seeds from the previous one's store, so the
+    order is load-bearing for self-building, not cosmetic."""
+
+    phase = int(key[1: key.index(".")]) if key.startswith("e") else -1
+    if key in _E6_BUILD_ORDER:
+        return (phase, 0, _E6_BUILD_ORDER.index(key))
+    return (phase, 1, _natural_key(key))
+
+
 def selected(
     name: str | None = None, all: bool = False, phase: int | None = None
 ) -> list[Experiment]:
     """The experiments a run command selected (exactly one of name / all / phase)."""
 
     if all:
-        return [REGISTRY[k] for k in sorted(REGISTRY)]
+        return [REGISTRY[k] for k in sorted(REGISTRY, key=_run_key)]
     if name is not None:
         return [resolve(name)]
     if phase is not None:
         prefix = f"e{phase}."
-        keys = sorted(k for k in REGISTRY if k.startswith(prefix))
+        keys = sorted((k for k in REGISTRY if k.startswith(prefix)), key=_run_key)
         if not keys:
             phases = sorted({k[: k.index(".")] for k in REGISTRY if "." in k})
             raise LookupError(

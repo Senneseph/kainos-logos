@@ -16,6 +16,11 @@ A band is `implemented` only when its strip is built, taught,
 probed, and verified by an official experiment (band 1 = e6.5,
 2026-08-22). `declared` bands carry the map's names and alignments
 — no mechanism, no probes, no claims.
+
+(2026-12-02: the band SPECS (`bands/spec-e6.*.json`) and the official
+phase-6 run stores moved to the `mathematics` workstream repo with the
+training; the platform resolves them via `KAINOS_TRAINING_HOME`, with a
+local bench run regenerating `results/phase-6` deterministically.)
 """
 
 from __future__ import annotations

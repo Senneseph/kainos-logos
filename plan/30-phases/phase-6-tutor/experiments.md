@@ -4,6 +4,10 @@
 > "Phase 4 — Interactive Educational Toy" (the epic keeps its name; the
 > registry number is sequential — roadmap §"Long-term horizon"). Spec:
 > `plan/10-architecture/interactive-tutor.md`.
+>
+> *(2026-12-02: the official phase-6 run stores and e6 evidence cited in
+> this file moved to the `mathematics` workstream repo with the training
+> bands — set `KAINOS_TRAINING_HOME` to that checkout.)*
 
 # E6.1 "The attended pilot" — pre-registration (T2 #152 + T3 #153 + T4 #154 core)
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import hashlib
 import json
 
@@ -46,6 +47,7 @@ from kainos.tutor.brainstem import (
 )
 from kainos.tutor.e621 import CONCEPTS_E621
 from kainos.tutor.e622 import CONCEPTS_E622, FROZEN, SCRIPT_HASH
+from tests.conftest import official
 
 S18_LESSON_SLUGS = [s for _p, (_c, s, _k, _es, _d, _l) in S18_LESSONS.items()]
 
@@ -325,12 +327,13 @@ def test_lesson_phrases_are_house_voiced() -> None:
         assert "p is not equal to np" not in text
 
 
+@pytest.mark.skipif(not official("bands/spec-e6.22.json").exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_offline_values_never_store_answers() -> None:
     """S18 brings NO new off-line value: expect.offline_watch is
     empty, and no off-line digit string floats into an on-line
     answer, a bed, or a wall (the off-line territory is named at its
     record place)."""
-    with open("bands/spec-e6.22.json", encoding="utf-8") as fh:
+    with open(official("bands/spec-e6.22.json"), encoding="utf-8") as fh:
         spec = json.load(fh)
     assert spec["expect"]["offline_watch"] == []
     import re as _re

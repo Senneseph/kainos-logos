@@ -12,6 +12,7 @@ import pytest
 from kainos.codex.memory import InMemoryCodexStore
 from kainos.tutor.brainstem import det_classify
 from kainos.tutor.loop import FROZEN, author_decision, run_loop
+from tests.conftest import official
 
 
 @pytest.fixture
@@ -221,11 +222,12 @@ def test_full_run_pins_the_official_control(tmp_path: Path) -> None:
     assert (s1_end, s2_end) == (40, 70)
 
 
+@pytest.mark.skipif(not official("results/phase-6/e6.3-run1").exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_ticket_payload_shape(frozen: dict) -> None:
     from kainos.tutor.loop import _ticket_payload
 
     trig = {"kind": "open-dispute", "dedup_key": "dispute:cs-x", "severity": "high", "evidence": ["S02:04", "cs-x"]}
-    p = _ticket_payload(trig, 2, Path("results/phase-6/e6.3-run1"))
+    p = _ticket_payload(trig, 2, official("results/phase-6/e6.3-run1"))
     assert p["assignee"] == "Jesse Miller" and p["project"] == "Kainos-Logos"
     assert p["posted"] is False
     assert "S02" in p["subject"] or "dispute" in p["subject"]

@@ -14,6 +14,9 @@
 2. **`results/` = regenerable, gitignored.** Every `results/*.json|.md` is an
    experiment *output*, reproducible via `kainos experiment run …` from committed
    `data/` + `src/`. It must never be the only home of a finding — the finding's
+   *(2026-12-02 split note: the training workstream — `scripts/rh*`, the tutor
+   band specs, the official phase-6 stores — moved to the `mathematics` repo;
+   `scripts/` no longer exists here. The `scripts/` entries below are historical.)*
    committed home is the phase `plan/30-phases/*/results.md` sign-off.
 3. **Tests mirror `src/kainos/` one-to-one**, with two cross-cutting exceptions:
    `tests/golden/` (byte-stable serialization snapshots) and `tests/cli/` (mirrors the

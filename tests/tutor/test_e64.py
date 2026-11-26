@@ -16,6 +16,7 @@ from kainos.tutor.brainstem import (
     det_classify,
 )
 from kainos.tutor.e64 import FROZEN, SCRIPT_HASH, E6_4Experiment, run_e6_4
+from tests.conftest import official
 
 
 @pytest.fixture
@@ -112,6 +113,7 @@ def test_lesson_family_composes_with_line(bs):
     assert str(p.response_ir.get("ack") or "").startswith("after 55")
 
 
+@pytest.mark.skipif(not official(FROZEN["seed"]).exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_full_run_pins(tmp_path):
     rep = run_e6_4(tmp_path)
     assert rep["passed"] == 8 and rep["value"] == 1.0
@@ -125,6 +127,7 @@ def test_full_run_pins(tmp_path):
     assert isinstance(SCRIPT_HASH, str) and len(SCRIPT_HASH) == 16
 
 
+@pytest.mark.skipif(not official(FROZEN["seed"]).exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_experiment_class_runs(tmp_path):
     import os
 

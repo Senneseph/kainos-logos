@@ -73,14 +73,30 @@ E612_SEED = Path("results/phase-6/e6.12-run1/codeX-S04.json")
 
 
 def _resolve_seed() -> Path:
-    """The seed resolves CWD-relative first (the house layout), then
-    repo-root-relative (the `--all` gate runs from a tmp CWD)."""
+    """The seed resolves KAINOS_TRAINING_HOME-relative first (an explicit
+    official training home wins over any local disk), then CWD-relative
+    (the house layout), then repo-root-relative (the `--all` gate runs
+    from a tmp CWD), then the run's own output root (in a full --all
+    chain the previous experiment's store lands there, so a bare
+    checkout self-builds). The official phase-6 stores live in the
+    mathematics workstream repo."""
 
+    home = os.environ.get("KAINOS_TRAINING_HOME")
+    if home and (Path(home) / E612_SEED).exists():
+        return Path(home) / E612_SEED
     if E612_SEED.exists():
         return E612_SEED
-    repo_root = Path(__file__).resolve().parents[3]
-    alt = repo_root / E612_SEED
-    return alt if alt.exists() else E612_SEED
+    candidates = [Path(__file__).resolve().parents[3] / E612_SEED]
+    env_root = os.environ.get("KAINOS_RESULTS_DIR")
+    if env_root:
+        rel = E612_SEED
+        if rel.parts and rel.parts[0] == "results":
+            rel = rel.relative_to(rel.parts[0])
+        candidates.append(Path(env_root) / rel)
+    for cand in candidates:
+        if cand.exists():
+            return cand
+    return E612_SEED
 
 
 #: E6.13 — the concept registry the band ends carrying: everything
@@ -1388,6 +1404,22 @@ class E6_13Experiment:
     def run(self) -> Any:
         from kainos.harness.runner import Result
 
+        if not _resolve_seed().exists():
+            return Result(
+                name=self.name,
+                passed=False,
+                value=0.0,
+                evidence=[],
+                skipped=True,
+                config={
+                    "skip_reason": (
+                        "the official phase-6 seed store is not present — the "
+                        "training stores moved to the mathematics workstream "
+                        "repo (set KAINOS_TRAINING_HOME, or run the chain from "
+                        "e6.1); P3.01"
+                    ),
+                },
+            )
         report = run_e6_13()
         if "error" in report:
             return Result(

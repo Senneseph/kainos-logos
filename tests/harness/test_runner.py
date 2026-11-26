@@ -178,6 +178,14 @@ def test_selected_all_phase_and_errors():
         "e5.3",
         "e5.4",
         "e6.1",
+        "e6.2",
+        "e6.3",
+        "e6.4",
+        "e6.5",
+        "e6.6",
+        "e6.7",
+        "e6.8",
+        "e6.9",
         "e6.10",
         "e6.11",
         "e6.12",
@@ -188,24 +196,16 @@ def test_selected_all_phase_and_errors():
         "e6.17",
         "e6.18",
         "e6.19",
-        "e6.2",
         "e6.20",
         "e6.21",
         "e6.22",
         "e6.23",
         "e6.24",
         "e6.25",
-        "e6.26",
-        "e6.27",
-        "e6.3",
         "e6.35",
         "e6.36",
-        "e6.4",
-        "e6.5",
-        "e6.6",
-        "e6.7",
-        "e6.8",
-        "e6.9",
+        "e6.26",
+        "e6.27",
         "e7.dnd",
         "e7.legal",
         "e7.module",
@@ -245,6 +245,14 @@ def test_selected_all_phase_and_errors():
     ]
     assert [e.name for e in selected(phase=6)] == [
         "e6.1",
+        "e6.2",
+        "e6.3",
+        "e6.4",
+        "e6.5",
+        "e6.6",
+        "e6.7",
+        "e6.8",
+        "e6.9",
         "e6.10",
         "e6.11",
         "e6.12",
@@ -255,24 +263,16 @@ def test_selected_all_phase_and_errors():
         "e6.17",
         "e6.18",
         "e6.19",
-        "e6.2",
         "e6.20",
         "e6.21",
         "e6.22",
         "e6.23",
         "e6.24",
         "e6.25",
-        "e6.26",
-        "e6.27",
-        "e6.3",
         "e6.35",
         "e6.36",
-        "e6.4",
-        "e6.5",
-        "e6.6",
-        "e6.7",
-        "e6.8",
-        "e6.9",
+        "e6.26",
+        "e6.27",
     ]
     with pytest.raises(LookupError, match="no experiments registered for phase 9"):
         selected(phase=9)
@@ -343,7 +343,7 @@ def test_module_main_name_and_all(tmp_path, capsys, monkeypatch):
     # must fail the run (gate contract), so --all exits 1.
     assert main(["--all", "--results-dir", str(tmp_path)]) == 1
     out = capsys.readouterr().out
-    assert "running 56 experiment(s)" in out
+    assert "running 57 experiment(s)" in out
     assert "PASS  e1.1: 1.0" in out
     assert "PASS  e1.2" in out
     assert "PASS  e1.3" in out

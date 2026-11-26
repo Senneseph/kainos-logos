@@ -588,6 +588,10 @@ FUNDAMENTALS/RH tracks and this destination).
 
 ### PRIZE-ISLANDS-TRACK (owner-directed 2026-08-24 — the large initiative: the $1M+ curriculum; research → objectives → research plans → lessons & execution, per island)
 
+*(2026-12-02: the `plan/40-prize-islands/` directory — with the rh-attack
+day logs, specs, and the island research — moved to the `mathematics`
+workstream repo. The path citations below point at it from there.)*
+
 **The initiative.** Owner's words: expand the teaching course to the outstanding mathematics challenges offering **$1,000,000 or more** that "require the type of analysis our tool is doing"; research down to the fundamentals needed to reason about / answer questions about each; set the targets out as **islands** of learning that "eventually everything should connect from some fundamental relationships". Pipeline per island: research the target → plan the objective → plan the research → develop the lessons → execute.
 
 **The complete ≥$1M target list (surveyed 2026-08-24 against the Prize Problem Ledger — prizeproblems.org, 177 targets — plus direct sources).** Nine entries: six unsolved Clay Millennium Problems (RH, BSD, P vs NP, Navier–Stokes, Yang–Mills, Hodge — each $1M), the **Beal Conjecture** (AMS/Beal Prize, $1M; verbatim statement captured), and the **IUT Challenger Prize** ($1M, open since 2023). Full survey with verbatim statements and frontiers: `plan/40-prize-islands/01-targets.md`.

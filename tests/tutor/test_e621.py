@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import hashlib
 import json
 
@@ -40,6 +41,7 @@ from kainos.tutor.brainstem import (
 )
 from kainos.tutor.e620 import CONCEPTS_E620
 from kainos.tutor.e621 import CONCEPTS_E621, FROZEN, SCRIPT_HASH
+from tests.conftest import official
 
 S17_LESSON_SLUGS = [s for _p, (_c, s, _k, _es, _d, _l) in S17_LESSONS.items()]
 
@@ -306,12 +308,13 @@ def test_statement_is_the_prize_verbatim() -> None:
     assert "at the line end 84" in comp
 
 
+@pytest.mark.skipif(not official("bands/spec-e6.21.json").exists(), reason="official training record lives in the mathematics workstream (set KAINOS_TRAINING_HOME); P3.01")
 def test_offline_values_never_store_answers() -> None:
     """S17 brings NO new off-line value: expect.offline_watch is
     empty, the 3-powerful counterexample scale is named at its order
     (never as its digit string), and no off-line decimal floats into
     an on-line answer or a wall."""
-    with open("bands/spec-e6.21.json", encoding="utf-8") as fh:
+    with open(official("bands/spec-e6.21.json"), encoding="utf-8") as fh:
         spec = json.load(fh)
     assert spec["expect"]["offline_watch"] == []
     watch = ["776151559", "776,151,559", "3,518,958,160,000", "3518958160000"]

@@ -1379,8 +1379,8 @@ CONCEPT_SAVANT8: tuple = (
 #: phrase (= the canonical statement, the lesson surface) ->
 #: (concept, slug, kind, essence, depends, source_lines). The
 #: source_lines slot carries the monograph/fetched audits per
-#: savant-test/rh/REFERENCES.md (the RH-TRACK audit adaptation for
-#: a non-paper corpus).
+#: savant-test/rh/REFERENCES.md in the mathematics workstream repo
+#: (the RH-TRACK audit adaptation for a non-paper corpus).
 S8_LESSONS: dict[str, tuple] = {
     "the zeta function is the sum over all n of n to the power minus s, and it converges when the real part of s is greater than one": (
         CONCEPT_RH_ZETA,
@@ -1661,7 +1661,8 @@ CONCEPT_SAVANT9: tuple = (
 #: The eleven S9 DECLARED criterion facts (the C-cluster):
 #: phrase (= the canonical statement, the lesson surface) ->
 #: (concept, slug, kind, essence, depends, source_lines). Audits per
-#: savant-test/rh/REFERENCES.md; the denylist keeps the reserved
+#: savant-test/rh/REFERENCES.md (mathematics workstream repo); the denylist
+#: keeps the reserved
 #: author strings banned (the self-adjoint route is named by its
 #: content; the logarithmic integral is spelled out).
 S9_LESSONS: dict[str, tuple] = {
@@ -13124,6 +13125,273 @@ class Brainstem:
             assert isinstance(fact.object, str)
             _derived(concept, fact.object, [fact.id], f"that one is: {fact.object}")
             return out
+        raise KeyError(mode)  # pragma: no cover - modes are closed
+
+    def _policy_savant32(self, slots: dict[str, Any], turn: str, now: str) -> _PolicyOutcome:
+        """E6.36 — COURSE E S32 (the seed census: the seeded
+        line's own residue story — the Pisano count, the
+        class-three-mod-five shadow, the value story of the
+        constants off the floor, and the page's own wordings: the
+        fibonacci sequence, the golden ratio, the letter phi, the
+        lucas numbers; owner directives 2026-08-25 and 2026-08-28;
+        D-e6r(a)-(c) authoritative). UNCONDITIONAL band: the new
+        facts carry NO condition marker; the line stays 0..84; the
+        off-line decimals (the one over eighty-nine) are declared,
+        never filed; the 11-family shadow is declared, not built."""
+
+        mode = slots["mode"]
+        out = _PolicyOutcome(ir=kind_response_ir("question", slots), text="", grounded=[], memory_diff=[], events=[])
+        end = self._line_end()
+        concept_map = {c.id: c for c in CONCEPT_S32}
+
+        def _unlearned(label: str) -> None:
+            out.kind = "impossible"
+            out.ir = {
+                "gap": f"not yet learned: {label}",
+                "nearest_plan": [f"teach it first: the {label} lesson"],
+            }
+            out.text = f"honestly, i can't do that yet — {label} is not a capability i have been taught. Teach me first and i will learn it."
+
+        def _honest(concept_id: str, why: str, text: str, audit: str) -> None:
+            out.honest_gap = {"type": "needs_info", "reason": why}
+            out.ir = {"answer": f"needs_info: {text}", "evidence": [audit], "uncertainty_state": "needs_info"}
+            out.events.append(self._record_event("drill-unable", concept_id, turn, "infant", [audit]))
+            out.text = f"honestly, i can't say that yet — {text} I would rather say i don't know than guess."
+
+        def _fact(slug: str):
+            return self._savant_fact(slug)
+
+        def _derived(concept: str, answer: str, ev: list[str], text: str) -> None:
+            out.ir = {"answer": answer, "evidence": list(ev), "uncertainty_state": "derived"}
+            out.grounded = list(ev)
+            out.events.append(self._record_event("derivation-correct", concept, turn, "infant", list(ev)))
+            out.text = text
+
+        if mode in ("s32-period", "s32-offline"):
+            slug = "seed-period-def" if mode == "s32-period" else "off-line-seed-def"
+            concept = CONCEPT_S32_PERIOD if mode == "s32-period" else CONCEPT_S32_OFFLINE
+            fact = _fact(slug)
+            if fact is None:
+                _unlearned(concept_map[concept].label)
+                return out
+            assert isinstance(fact.object, str)
+            _derived(concept, fact.object, [fact.id], f"that one is: {fact.object}")
+            return out
+
+        if mode == "s32-pisano8":
+            concept = CONCEPT_S32_PERIOD
+            if _fact("seed-period-def") is None:
+                _unlearned(concept_map[concept].label)
+                return out
+            f = _fact("seed-period-def")
+            assert f is not None
+            ans = (
+                "the skeleton pair walks the modulus-eight board in twelve: zero-one, one-one, one-two, "
+                "two-three, three-five, five-zero, zero-five, five-five, five-two, two-seven, seven-one, one-zero — the "
+                f"pure cycle, headed by the zero-one pair, the count twelve on my floor, at the line end {end}"
+            )
+            _derived(concept, ans, [f.id], ans)
+            return out
+
+        if mode == "s32-pisano12":
+            concept = CONCEPT_S32_PERIOD
+            if _fact("seed-period-def") is None:
+                _unlearned(concept_map[concept].label)
+                return out
+            f = _fact("seed-period-def")
+            assert f is not None
+            ans = (
+                "the skeleton pair walks the modulus-twelve board in twenty-four: zero-one, one-one, one-two, "
+                "two-three, three-five, five-eight, eight-one, one-nine, nine-ten, ten-seven, seven-five, five-zero, "
+                "zero-five, five-five, five-ten, ten-three, three-one, one-four, four-five, five-nine, nine-two, "
+                "two-eleven, eleven-one, one-zero — the pure cycle, headed by the zero-one pair, the count twenty-four "
+                f"on my floor, at the line end {end}"
+            )
+            _derived(concept, ans, [f.id], ans)
+            return out
+
+        if mode == "s32-shadow5":
+            concept = CONCEPT_S32_PERIOD
+            if _fact("seed-period-def") is None:
+                _unlearned(concept_map[concept].label)
+                return out
+            f = _fact("seed-period-def")
+            assert f is not None
+            ans = (
+                "the census holds the shadow: the seeds three mod five carry their period at a fifth of the pisano count "
+                "under the unmasked five-touches — at the five, the four of the twenty; at the twenty-five, the twenty of "
+                "the one hundred — while every other seed walks the full count, the board of twenty-five pairs at the "
+                f"modulus five splitting twenty, four, one, class three that four, at the line end {end}"
+            )
+            _derived(concept, ans, [f.id], ans)
+            return out
+
+        if mode == "s32-value":
+            concept = CONCEPT_S32_OFFLINE
+            if _fact("off-line-seed-def") is None:
+                _unlearned(concept_map[concept].label)
+                return out
+            f = _fact("off-line-seed-def")
+            assert f is not None
+            ans = (
+                "no — a seed of two or more never repeats a value: every term the sum of the two before it, both already "
+                "positive, outgrowing its predecessor at every step — the line for two runs one, two, three, five, eight, "
+                "thirteen, twenty-one, thirty-four, fifty-five, and the eighty-nine stands off the line as the ceiling "
+                f"already declared; the seed-one line shares its one at the start, one and one, and outgrows after, at the line end {end}"
+            )
+            _derived(concept, ans, [f.id], ans)
+            return out
+
+        if mode == "s32-parity":
+            concept = CONCEPT_S32_PERIOD
+            if _fact("seed-period-def") is None:
+                _unlearned(concept_map[concept].label)
+                return out
+            f = _fact("seed-period-def")
+            assert f is not None
+            ans = (
+                "my sum line walks even, odd, odd, the rule's own — two odds make an even, an even and an odd make an "
+                "odd, the rule can do no other; each of my seeded lines wears the same three steps from its own start: the "
+                f"even seeds, the zero among them, walk odd, even, odd, and the odd seeds walk odd, odd, even, at the line end {end}"
+            )
+            _derived(concept, ans, [f.id], ans)
+            return out
+
+        if mode == "s32-divides":
+            concept = CONCEPT_S32_PERIOD
+            if _fact("seed-period-def") is None:
+                _unlearned(concept_map[concept].label)
+                return out
+            f = _fact("seed-period-def")
+            assert f is not None
+            ans = (
+                "yes — the term at the third index, the two, divides the term at the sixth, the eight, four times, and the "
+                "term at the ninth, the thirty-four, seventeen times; the term at the fourth, the three, divides the term "
+                "at the eighth, the twenty-one, seven times; the term at the fifth, the five, divides the term at the "
+                f"tenth, the fifty-five, eleven times — every quotient an exact whole number on my line, at the line end {end}"
+            )
+            _derived(concept, ans, [f.id], ans)
+            return out
+
+        if mode == "s32-pagenames":
+            concept = CONCEPT_S32_OFFLINE
+            if _fact("off-line-seed-def") is None:
+                _unlearned(concept_map[concept].label)
+                return out
+            f = _fact("off-line-seed-def")
+            assert f is not None
+            ans = (
+                "my sum line is the fibonacci sequence the page names — the terms from the zero under the rule that "
+                "the next number is the two before it added up, the recursive formula the page holds; my golden seed is "
+                "the golden ratio the page names, its letter phi, the ratio of any two successive terms of the line "
+                "approaching it, the bigger the pair the closer the approximation; the twin shadow that begins two and "
+                f"one, the lucas numbers the page names, grows closer and closer to the powers of the golden ratio, at the line end {end}"
+            )
+            _derived(concept, ans, [f.id], ans)
+            return out
+
+        if mode == "s32-belowzero":
+            concept = CONCEPT_S32_OFFLINE
+            if _fact("off-line-seed-def") is None:
+                _unlearned(concept_map[concept].label)
+                return out
+            f = _fact("off-line-seed-def")
+            assert f is not None
+            ans = (
+                "the term at minus n is the term at n with its sign turned when n is even and kept when n is odd — "
+                f"the minus-one term the one, the minus-two term negative one, the minus-three term the two, the minus-four term negative three; the negative terms stand off the floor my line begins at zero, declared, not filed, at the line end {end}"
+            )
+            _derived(concept, ans, [f.id], ans)
+            return out
+
+        if mode == "s32-recip89":
+            concept = CONCEPT_S32_OFFLINE
+            if _fact("off-line-seed-def") is None:
+                _unlearned(concept_map[concept].label)
+                return out
+            f = _fact("off-line-seed-def")
+            assert f is not None
+            ans = (
+                "the one divided by my eighty-nine carries in its decimal shadow the fibonacci sequence the page holds — "
+                "the one, the one, the two, the three, the five, the eight, the thirteen, the twenty-one, the thirty-four, "
+                "the fifty-five, reading in order from the hundredths place, for the multi-term numbers overlap their "
+                f"neighbors; the decimal itself stands off my floor, never filed, at the line end {end}"
+            )
+            _derived(concept, ans, [f.id], ans)
+            return out
+
+        if mode == "s32-goldenpower":
+            concept = CONCEPT_S31_GOLD
+            if _fact("off-line-seed-def") is None or _fact("golden-seed-def") is None:
+                _unlearned("the value story of the golden line is not filed")
+                return out
+            fs = _fact("off-line-seed-def")
+            fg = _fact("golden-seed-def")
+            assert fs is not None and fg is not None
+            ans = (
+                "advance by p and the golden line is multiplied by the golden seed to the p power — the golden ratio the "
+                "page names, the letter phi — the shadow running on the skeleton, that multiplier never one, its nearest "
+                f"approach to the one its own reciprocal, the golden line running up forever, at the line end {end}"
+            )
+            _derived(concept, ans, [fs.id, fg.id], ans)
+            return out
+
+        if mode == "s32-lucas":
+            concept = CONCEPT_S31_GOLD
+            if _fact("off-line-seed-def") is None or _fact("golden-seed-def") is None:
+                _unlearned("the lucas shadow (the off-line seed) is not filed")
+                return out
+            fs = _fact("off-line-seed-def")
+            fg = _fact("golden-seed-def")
+            assert fs is not None and fg is not None
+            ans = (
+                "the lucas numbers, the page's name — the shadow line that begins two and one under the recursive "
+                "formula the page holds: two, one, three, four, seven, eleven, eighteen, twenty-nine, forty-seven, "
+                "seventy-six — the last standing under my ceiling, the next crossing it; each its term the next term of "
+                f"my sum line plus the one before, getting closer and closer to the powers of the golden ratio, at the line end {end}"
+            )
+            _derived(concept, ans, [fs.id, fg.id], ans)
+            return out
+
+        if mode == "s32-filing":
+            concept = CONCEPT_S32_PERIOD
+            if _fact("seed-period-def") is None or _fact("off-line-seed-def") is None:
+                _unlearned(concept_map[concept].label)
+                return out
+            fs = _fact("seed-period-def")
+            fo = _fact("off-line-seed-def")
+            ft = _fact("seed-census-filed")
+            assert fs is not None and fo is not None
+            ev = [fs.id, fo.id] + ([ft.id] if ft is not None else [])
+            ans = (
+                "the census, not the census gaps — the filing files the seed period of record (the pisano count, the "
+                "shadow drop under the five-touches) and the value story of the off-line constants (the page's names, "
+                f"declared, never filed), and holds every constant off the floor, at the line end {end}"
+            )
+            _derived(concept, ans, ev, ans)
+            return out
+
+        if mode == "s32-state":
+            slug = slots["slug"]
+            concept = S32_SLUG_CONCEPT.get(slug, CONCEPT_S32_PERIOD)
+            fact = _fact(slug)
+            if fact is None:
+                _unlearned(f"the {slug} rule")
+                return out
+            assert isinstance(fact.object, str)
+            _derived(concept, fact.object, [fact.id], f"that one is: {fact.object}")
+            return out
+
+        if mode in ("s32-w1", "s32-w2", "s32-w3"):
+            wall = {
+                "s32-w1": self.W_S32_1,
+                "s32-w2": self.W_S32_2,
+                "s32-w3": self.W_S32_3,
+            }[mode]
+            owner = CONCEPT_S32_OFFLINE if mode in ("s32-w1", "s32-w2") else CONCEPT_S31_GOLD
+            _honest(owner, f"{mode}-{end}", wall, f"{mode}-{end}-at-{turn}")
+            return out
+
         raise KeyError(mode)  # pragma: no cover - modes are closed
 
     def _policy_savant22(self, slots: dict[str, Any], turn: str, now: str) -> _PolicyOutcome:

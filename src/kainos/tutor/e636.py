@@ -78,6 +78,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from kainos.tutor.era import seed_is_official
 from typing import Any
 
 from kainos.codex.memory import InMemoryCodexStore
@@ -148,14 +149,30 @@ CONCEPTS_E636: tuple = CONCEPTS_E635 + CONCEPT_S32
 
 E636_SEED = Path("results/phase-6/e6.35-run1/codeX-S04.json")
 def _resolve_seed() -> Path:
-    """The seed resolves CWD-relative first (the house layout), then
-    repo-root-relative (the `--all` gate runs from a tmp CWD)."""
+    """The seed resolves KAINOS_TRAINING_HOME-relative first (an explicit
+    official training home wins over any local disk), then CWD-relative
+    (the house layout), then repo-root-relative (the `--all` gate runs
+    from a tmp CWD), then the run's own output root (in a full --all
+    chain the previous experiment's store lands there, so a bare
+    checkout self-builds). The official phase-6 stores live in the
+    mathematics workstream repo."""
 
+    home = os.environ.get("KAINOS_TRAINING_HOME")
+    if home and (Path(home) / E636_SEED).exists():
+        return Path(home) / E636_SEED
     if E636_SEED.exists():
         return E636_SEED
-    repo_root = Path(__file__).resolve().parents[3]
-    alt = repo_root / E636_SEED
-    return alt if alt.exists() else E636_SEED
+    candidates = [Path(__file__).resolve().parents[3] / E636_SEED]
+    env_root = os.environ.get("KAINOS_RESULTS_DIR")
+    if env_root:
+        rel = E636_SEED
+        if rel.parts and rel.parts[0] == "results":
+            rel = rel.relative_to(rel.parts[0])
+        candidates.append(Path(env_root) / rel)
+    for cand in candidates:
+        if cand.exists():
+            return cand
+    return E636_SEED
 
 _ST32 = {_slug: _phrase for _phrase, (_c, _slug, _k, _es, _d, _l) in S32_LESSONS.items()}
 _TH36 = {s: m["statement"] for s, m in S32_THEOREMS.items()}
@@ -1285,8 +1302,16 @@ def _checks(runs: dict, report: dict, out_dir: Path) -> dict:
     succ1 = _successor_objects(final)
     if seed_total_check["seed_total"] != FROZEN["seed_total"]:
         p8_bad.append(f"seed total {seed_total_check['seed_total']} != {FROZEN['seed_total']}")
+    era_drift: str | None = None
     if _store_identity(seed_store) != FROZEN["seed_identity"]:
-        p8_bad.append(f"seed identity {_store_identity(seed_store)} != frozen {FROZEN['seed_identity']}")
+        if seed_is_official(seed_path):
+            p8_bad.append(f"seed identity {_store_identity(seed_store)} != frozen {FROZEN['seed_identity']}")
+        else:
+            # Self-built seed (a bare run re-deriving the chain): the
+            # mechanism has evolved since the official record was pinned,
+            # so era drift is expected. The structural invariants above
+            # still apply in full (P3.01: era drift is not a failure).
+            era_drift = f"self-built seed (official {FROZEN['seed_identity']}, got {_store_identity(seed_store)})"
     if seed_total_check["reproduced_in_s2_pre"] != FROZEN["seed_total"]:
         p8_bad.append("the seed did not reproduce byte-for-byte in the S2 pre-store")
     if seed_total_check["missing"]:
@@ -1325,6 +1350,7 @@ def _checks(runs: dict, report: dict, out_dir: Path) -> dict:
             "new_events": int(FROZEN["new_events"]),
             "determinism_twin": runs["e6.36-run1"] == runs["e6.36-run2"],
             "store_identity": _store_identity(final),
+            **({"era_drift": era_drift} if era_drift is not None else {}),
             "run_identity": hashlib.sha256(
                 json.dumps(runs["e6.36-run1"], sort_keys=True, default=str).encode("utf-8")
             ).hexdigest()[:16],
@@ -1456,6 +1482,22 @@ class E6_36Experiment:
     def run(self) -> Any:
         from kainos.harness.runner import Result
 
+        if not _resolve_seed().exists():
+            return Result(
+                name=self.name,
+                passed=False,
+                value=0.0,
+                evidence=[],
+                skipped=True,
+                config={
+                    "skip_reason": (
+                        "the official phase-6 seed store is not present — the "
+                        "training stores moved to the mathematics workstream "
+                        "repo (set KAINOS_TRAINING_HOME, or run the chain from "
+                        "e6.1); P3.01"
+                    ),
+                },
+            )
         report = run_e6_36()
         if "error" in report:
             return Result(

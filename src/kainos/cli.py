@@ -25,6 +25,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from kainos.corpus import export_corpus, verify_corpus
 from kainos.codex.explain import explain
 from kainos.codex.models import Assertion, EpistemicState
 from kainos.codex.sqlite import SqliteCodexStore
@@ -54,6 +55,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point (``[project.scripts] kainos``). Returns the exit code."""
     args = build_parser().parse_args(argv)
     try:
+        if args.domain == "corpus":
+            return _corpus(args)
         if args.domain == "ir":
             return _ir_validate(args.file)
         if args.domain == "experiment":
@@ -105,6 +108,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 130
 
 
+def _corpus(args) -> int:
+    """``kainos corpus export|verify`` — the white-matter corpus (04-W0)."""
+    repo = Path(args.repo)
+    if args.command == "export":
+        counts = export_corpus(
+            repo,
+            Path(args.out),
+            devcodex=args.devcodex,
+            devcodex_data=args.devcodex_data,
+        )
+        detail = ", ".join(f"{k} {v}" for k, v in sorted(counts.items()) if k != "total")
+        print(f"corpus: {counts['total']} tuples ({detail}) -> {args.out}")
+        return 0
+    report = verify_corpus(
+        repo,
+        Path(args.file),
+        devcodex=args.devcodex,
+        devcodex_data=args.devcodex_data,
+    )
+    print(
+        f"corpus verify: kept {report['kept']}, dropped {report['dropped']} "
+        f"(total {report['total']})"
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="kainos",
@@ -132,6 +161,19 @@ def build_parser() -> argparse.ArgumentParser:
     pd = csub.add_parser("dump", help="dump the store as {terms, assertions} JSON")
     pd.add_argument("--out", help="write to this file instead of stdout")
     pd.add_argument("--db", default=DEFAULT_DB)
+
+    cp = domains.add_parser("corpus", help="white-matter corpus export (04-W0)")
+    csub = cp.add_subparsers(dest="command", required=True)
+    ce = csub.add_parser("export", help="harvest re-checkable tuples -> JSONL (deterministic)")
+    ce.add_argument("--repo", default=".", help="repo root (default: cwd)")
+    ce.add_argument("--out", default="corpus.jsonl", help="output file (default: corpus.jsonl)")
+    ce.add_argument("--devcodex", default=None, help="path to the devcodex CLI (default: auto-detect)")
+    ce.add_argument("--devcodex-data", default=None, help="devcodex data dir with packs/ (default: beside the binary)")
+    cv = csub.add_parser("verify", help="re-derive and compare a stored corpus (drop-rate reported)")
+    cv.add_argument("file", help="stored corpus JSONL")
+    cv.add_argument("--repo", default=".", help="repo root (default: cwd)")
+    cv.add_argument("--devcodex", default=None)
+    cv.add_argument("--devcodex-data", default=None)
 
     ir = domains.add_parser("ir", help="Semantic IR operations")
     isub = ir.add_subparsers(dest="command", required=True)

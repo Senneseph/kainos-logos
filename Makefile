@@ -41,10 +41,15 @@ bench: image ## Run every registered experiment — equivalent to `kainos experi
 # `band-dryrun NAME=e6.17`: the full control — seed checks, computed beds, the
 # labeled dry-run (x2 for the twin) + carry, mastery, totals, discipline.
 # Exit 0 = CLEAN (ready to freeze); 1 = the mechanism disagrees with the spec.
+#
+# The band SPECS moved to the mathematics workstream repo with the training
+# (2026-12-02): set KAINOS_TRAINING_HOME to that checkout to run these.
 band-validate: image ## Validate a band spec (schema + structural, no runtime)
-	docker run --rm -v $$(pwd):/work -w /work $(DOCKER_IMAGE) \
-	  bash -c "pip install --no-build-isolation -qe . && python -m tools.bandgen validate bands/spec-$(NAME).json"
+	@test -n "$(KAINOS_TRAINING_HOME)" || { echo "set KAINOS_TRAINING_HOME=<mathematics checkout> — the band specs moved out of this repo"; exit 1; }
+	docker run --rm -v $$(pwd):/work -w /work -v $$KAINOS_TRAINING_HOME:/training $(DOCKER_IMAGE) \
+	  bash -c "pip install --no-build-isolation -qe . && python -m tools.bandgen validate /training/bands/spec-$(NAME).json"
 
 band-dryrun: image ## Run the bandgen control (dry-run + frozen-shape table)
-	docker run --rm -v $$(pwd):/work -w /work $(DOCKER_IMAGE) \
-	  bash -c "pip install --no-build-isolation -qe . && python -m tools.bandgen dryrun bands/spec-$(NAME).json --md /work/bandgen-$(NAME)-report.md"
+	@test -n "$(KAINOS_TRAINING_HOME)" || { echo "set KAINOS_TRAINING_HOME=<mathematics checkout> — the band specs moved out of this repo"; exit 1; }
+	docker run --rm -v $$(pwd):/work -w /work -v $$KAINOS_TRAINING_HOME:/training $(DOCKER_IMAGE) \
+	  bash -c "pip install --no-build-isolation -qe . && python -m tools.bandgen dryrun /training/bands/spec-$(NAME).json --md /work/bandgen-$(NAME)-report.md"

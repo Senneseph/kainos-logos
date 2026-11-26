@@ -1,7 +1,7 @@
 """Artifacts: where the codex is, and proof of where it is.
 
 The adapter never hardcodes a path: the legal-doom checkout resolves
-from ``LEGAL_DOOM_HOME`` (default ``~/Projects/legal-doom``), the store
+from ``LEGAL_DOOM_HOME`` (default ``~/Projects/mod-kl/legal-doom``), the store
 from ``LEDDBOM_DB`` (default ``<home>/data/leddom.sqlite``). The pin
 record (commit + store identity) is computed once per process and rides
 every response a capability produces, so any card can be traced to the
@@ -26,7 +26,7 @@ class LegalPrecondition(RuntimeError):
 
 def legal_home() -> Path:
     env = os.environ.get("LEGAL_DOOM_HOME")
-    return Path(env).expanduser() if env else Path.home() / "Projects" / "legal-doom"
+    return Path(env).expanduser() if env else Path.home() / "Projects" / "mod-kl" / "legal-doom"
 
 
 def leddom_commit(home: Path) -> str:
