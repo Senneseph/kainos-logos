@@ -315,3 +315,27 @@ class CardSync:
             "deadline_at_risk",
             key=f"deadline:{deadline}",
         )
+
+
+def deadline_risk_sync(store: AgendaStore, alerts: AlertEngine, now: float, window: float = 24 * 3600) -> list[int]:
+    """The store-driven feed-in for ``deadline_at_risk``: every open
+    deadline row inside its window gets exactly one card, keyed
+    ``deadline:<label>@<due>`` — so a rescheduled deadline (new due)
+    may fire once, for itself, while the same row never re-fires.
+    Called from the serve tick loop and the cases workstream's
+    deadline facts feed here when S3 lands."""
+    opened: list[int] = []
+    for d in store.deadlines(status="open"):
+        if now < d["due"] - window:
+            continue
+        cid = alerts.open_card(
+            d["project_id"],
+            f"deadline at risk: {d['label']}",
+            ["work it now", "replan"],
+            f"due {d['due']}; now {now}; effort {d['effort_s']}s; window {window:.0f}s",
+            "deadline_at_risk",
+            key=f"deadline:{d['label']}@{d['due']}",
+        )
+        if cid is not None:
+            opened.append(cid)
+    return opened

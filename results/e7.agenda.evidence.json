@@ -1,5 +1,5 @@
 {
- "commit": "e53fb89",
+ "commit": "60a1945",
  "checks": [
   {
    "n": 1,
@@ -85,6 +85,16 @@
    "n": 18,
    "ok": true,
    "label": "all five alert classes present, each exactly once (6 cards: the failure mode is a missed or doubled alert)"
+  },
+  {
+   "n": 19,
+   "ok": true,
+   "label": "day plan: deterministic (byte-identical fingerprint), deadline windows first, nothing past the budget"
+  },
+  {
+   "n": 20,
+   "ok": true,
+   "label": "day plan overflow: a 2-window budget takes the two deadline windows + one break; the rest is carryover, not fabricated"
   },
   {
    "n": 13,

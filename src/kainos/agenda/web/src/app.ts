@@ -32,12 +32,29 @@ interface Task {
   reference: string | null;
 }
 
+interface DayBlock {
+  start: number;
+  end: number;
+  kind: string;
+  ref: string;
+  label: string;
+}
+
+interface DayPlan {
+  fingerprint: string;
+  fits: boolean;
+  blocks: DayBlock[];
+  carryover: string[];
+}
+
 const REFRESH_MS = 30_000;
 
 const state: { alerts: Alert[]; projects: Project[]; tasks: Task[]; online: boolean } = {
   alerts: [],
   projects: [],
   tasks: [],
+  dayplan: null as DayPlan | null,
+  dayproject: "",
   online: true,
 };
 
@@ -105,11 +122,20 @@ function render(): void {
     projSel.appendChild(o);
   }
   app.appendChild(projSel);
-  projSel.addEventListener("change", () => {
+  projSel.addEventListener("change", async () => {
     for (const t of document.querySelectorAll(".task")) {
       t.style.display = t.dataset.project === (projSel.value || "") ? "" : "none";
     }
+    state.dayproject = projSel.value === "" ? state.projects[1]?.id ?? "" : projSel.value;
+    if (state.dayproject) {
+      state.dayplan = await jget<DayPlan>(`/api/dayplan?project=${encodeURIComponent(state.dayproject)}`);
+    } else {
+      state.dayplan = null;
+    }
+    render();
   });
+
+  app.appendChild(renderDayPlan());
 
   const taskBox = el("div", "tasks");
   for (const t of state.tasks.slice(-80).reverse()) {
@@ -133,10 +159,32 @@ async function refresh(): Promise<void> {
     state.projects = projects;
     state.tasks = tasks;
     state.online = true;
+    if (state.dayproject) {
+      state.dayplan = await jget<DayPlan>(`/api/dayplan?project=${encodeURIComponent(state.dayproject)}`);
+    }
   } catch {
     state.online = false;
   }
   render();
+}
+
+function renderDayPlan(): HTMLElement {
+  const box = el("div", "dayplan");
+  box.appendChild(el("h2", "dayplan-title", "today's plan"));
+  if (!state.dayplan) {
+    box.appendChild(el("p", "quiet", "pick a project to plan its day (deadline facts first, then open tasks)"));
+    return box;
+  }
+  const p = state.dayplan;
+  box.appendChild(el("p", "quiet", p.fits ? "everything fits" : `carryover: ${p.carryover.join(", ")}`));
+  for (const b of p.blocks) {
+    const n = el("div", `planblock ${b.kind}`);
+    const mins = Math.round((b.end - b.start) / 60);
+    n.appendChild(el("span", "plan-when", `+${Math.round((b.start - Date.now() / 1000) / 60)}m · ${mins}m`));
+    n.appendChild(el("span", "plan-what", b.kind === "work" ? `${b.ref} — ${b.label}` : b.kind));
+    box.appendChild(n);
+  }
+  return box;
 }
 
 document.addEventListener("DOMContentLoaded", () => {

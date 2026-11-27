@@ -23,6 +23,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -36,6 +37,7 @@ from kainos.agenda import (
     pull,
     push,
 )
+from kainos.agenda.dayplan import plan_day
 from kainos.agenda.identities import check_scope, load_personas
 from kainos.agenda.workflow import (
     InvalidTransition,
@@ -229,6 +231,29 @@ def _agenda(args) -> int:
                 print(f"refused: {e}", file=sys.stderr)
                 return 1
             return 0
+        if args.command == "day":
+            proj = _must_project(store, args.project)
+            end = float(args.end) if args.end else time.time() + 8 * 3600
+            plan = plan_day(store, proj.id, time.time(), end, window_s=args.window)
+            print(plan.render())
+            print(f"fingerprint: {plan.fingerprint()}")
+            return 0
+        if args.command == "deadline":
+            if args.deadline_command == "add":
+                proj = _must_project(store, args.project)
+                did = store.deadline_add(proj.id, args.label, args.due, args.effort)
+                store.add_event(
+                    "deadline_added",
+                    proj.id,
+                    {"deadline": did, "label": args.label, "due": args.due, "effort": args.effort},
+                )
+                print(f"deadline {did}: {args.label} (due {args.due:.0f}, effort {args.effort}s)")
+            elif args.deadline_command == "list":
+                for d in store.deadlines(project_id=args.project):
+                    print(f"{d['id']}\t{d['project_id']}\t{d['label']}\t{d['due']:.0f}\t{d['effort_s']}\t{d['status']}")
+            else:
+                return 2
+            return 0
         if args.command == "identity":
             if args.identity_command == "list":
                 personas = load_personas()
@@ -421,6 +446,26 @@ def build_parser() -> argparse.ArgumentParser:
     psv.add_argument("--kanboard", default="", help="mirror open HITL cards here (blank = off)")
     psv.add_argument("--kanboard-token", default=None, help="or env KANBOARD_API_TOKEN")
     psv.add_argument("--db", default="data/agenda.sqlite")
+
+    pday = a.add_parser("day", help="day planner: deterministic schedule over the world's open work")
+    day_s = pday.add_subparsers(dest="day_command", required=True)
+    pdp = day_s.add_parser("plan", help="plan the day (deadline facts first, then open tasks; overflow = carryover)")
+    pdp.add_argument("--project", required=True)
+    pdp.add_argument("--end", default=None, help="day end: epoch seconds (default: now + 8h)")
+    pdp.add_argument("--window", type=int, default=25 * 60, help="window seconds (default: 1500)")
+    pdp.add_argument("--db", default="data/agenda.sqlite")
+
+    pdd = a.add_parser("deadline", help="deadline facts (feed the risk cards + the day plan)")
+    dd_s = pdd.add_subparsers(dest="deadline_command", required=True)
+    pda = dd_s.add_parser("add", help="record a deadline fact")
+    pda.add_argument("--project", required=True)
+    pda.add_argument("--label", required=True)
+    pda.add_argument("--due", type=float, required=True, help="epoch seconds")
+    pda.add_argument("--effort", type=int, default=3600, help="estimated effort seconds (default 3600)")
+    pda.add_argument("--db", default="data/agenda.sqlite")
+    pdl = dd_s.add_parser("list", help="list deadline facts")
+    pdl.add_argument("--project", default=None)
+    pdl.add_argument("--db", default="data/agenda.sqlite")
 
     cp = domains.add_parser("corpus", help="white-matter corpus export (04-W0)")
     csub = cp.add_subparsers(dest="command", required=True)

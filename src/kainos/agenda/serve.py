@@ -30,7 +30,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from kainos.agenda.alerts import ActivityEngine, AlertEngine, CardSync
+from kainos.agenda.alerts import (
+    ActivityEngine,
+    AlertEngine,
+    CardSync,
+    deadline_risk_sync,
+)
+from kainos.agenda.dayplan import plan_day
 from kainos.agenda.kanboard import KanboardClient, KanboardError
 from kainos.agenda.store import AgendaStore
 
@@ -114,6 +120,29 @@ def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEng
                 return
             if p == "/api/activities":
                 self._json(200, store.activities())
+                return
+            if p == "/api/dayplan":
+                project = ""
+                if "?" in self.path:
+                    for kv in self.path.split("?", 1)[1].split("&"):
+                        if kv.startswith("project="):
+                            project = kv.split("=", 1)[1]
+                if not project:
+                    self._json(400, {"error": "project required"})
+                    return
+                plan = plan_day(store, project, time.time(), time.time() + 8 * 3600)
+                self._json(
+                    200,
+                    {
+                        "fingerprint": plan.fingerprint(),
+                        "fits": plan.fits,
+                        "blocks": [
+                            {"start": b.start, "end": b.end, "kind": b.kind, "ref": b.ref, "label": b.label}
+                            for b in plan.blocks
+                        ],
+                        "carryover": list(plan.carryover),
+                    },
+                )
                 return
             if p == "/api/health":
                 self._json(200, {"ok": True})
@@ -199,6 +228,7 @@ def serve(
         while True:
             try:
                 cards.sync()
+                deadline_risk_sync(store, alerts, time.time())
                 activity.tick()
                 if kb is not None:
                     _mirror_hitl(store, kb)

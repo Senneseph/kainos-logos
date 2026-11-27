@@ -50,6 +50,7 @@ EVENTS = (
     "activity_finished",
     "activity_extended",
     "activity_rescheduled",
+    "deadline_added",
     "mirror_pushed",
     "mirror_pulled",
     "op_migrated",
