@@ -347,7 +347,7 @@ def test_module_main_name_and_all(tmp_path, capsys, monkeypatch):
     # must fail the run (gate contract), so --all exits 1.
     assert main(["--all", "--results-dir", str(tmp_path)]) == 1
     out = capsys.readouterr().out
-    assert "running 60 experiment(s)" in out
+    assert "running 61 experiment(s)" in out
     assert "PASS  e1.1: 1.0" in out
     assert "PASS  e1.2" in out
     assert "PASS  e1.3" in out
