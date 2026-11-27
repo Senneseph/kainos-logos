@@ -1,0 +1,35 @@
+{
+  "note": "Estate-session GA goldens (S3.1). The expected_citations are the T1 spans the estate memos pulled; coverage is reported HONESTLY against the current GA pack pin (ga-ocga-2025-sup3) — see set.json coverage_finding. expected_answer is a T2 reference (the memo's finding) for the scorer, not a codex-verified answer.",
+  "questions": [
+    {
+      "id": "estate-ga-trust-shield",
+      "matter": "asset-protection (estate memo 02)",
+      "question": "I was told my revocable trust protects my assets from personal-liability judgments (a car wreck, say). What does the Georgia trust code actually say about a settlor's creditors reaching assets in a revocable trust?",
+      "jurisdiction": "ga",
+      "expected_citations": ["O.C.G.A. § 53-12-82", "O.C.G.A. § 53-12-80"],
+      "expected_answer": "A revocable trust is NOT a Georgia lawsuit shield: the settlor's creditors may reach the trust assets while the trust is revocable (§ 53-12-82), and a spendthrift provision is not valid as to the settlor of a revocable trust (§ 53-12-80). Insurance-first layering is the recognized structure.",
+      "tier": "T2 against the current pin (the GA pack does not carry tit. 53 — coverage gap, open)",
+      "source": "estate/plan/02-asset-protection.md (mod-kl)"
+    },
+    {
+      "id": "estate-ga-incapacity-stewardship",
+      "matter": "incapacity (estate memo 01)",
+      "question": "Georgia resident, no spouse, no family steward. If my mental illness ever incapacitates me, what documents let a pre-arranged steward manage my money and make health-care decisions instead of a court guardianship?",
+      "jurisdiction": "ga",
+      "expected_citations": ["O.C.G.A. § 45-6-54", "O.C.G.A. § 31-32-5", "O.C.G.A. § 31-32-7"],
+      "expected_answer": "Two instruments cover the two problems: a DURABLE financial power of attorney (tit. 45 art. 6) for who manages money/property, and a Georgia health-care directive / agent (tit. 31 ch. 32) for medical and care decisions; a revocable trust with a successor trustee is the alternative for the property side.",
+      "tier": "T2 against the current pin (tit. 45 art. 6 and tit. 31 ch. 32 are not in the GA pack — coverage gap, open; the 31-32-5/31-32-7 spans come from the memo's web pulls)",
+      "source": "estate/plan/01-options.md (mod-kl)"
+    },
+    {
+      "id": "estate-ga-benefits-resource-limit",
+      "matter": "benefits-gate-ssi-and-the-24k-holding (estate memo 05)",
+      "question": "I need SSI (disability) and I am holding about $24,000 in cash. SSI is needs-based — what is the resource limit that makes a $24,000 holding a problem, and how long is the runway?",
+      "jurisdiction": "ga",
+      "expected_citations": ["42 U.S.C. § 1382a(d)"],
+      "expected_answer": "SSI countable resources are limited to $2,000 for an individual (42 U.S.C. § 1382a(d)); ~$24k is therefore a resource denial at claim. At the owner's ~$2,000/mo burn the runway is roughly 12 months; ~$13k of the holding is earmarked for credit-card debt (a one-time use that must be sequenced with the application).",
+      "tier": "T2 (federal statute — the GA pack carries no federal SSI text; this is a federal-coverage gap, not a GA-pack gap)",
+      "source": "estate/plan/05-benefits-and-ventures.md (mod-kl)"
+    }
+  ]
+}

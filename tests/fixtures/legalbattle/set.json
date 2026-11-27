@@ -1,0 +1,30 @@
+{
+  "name": "legalbattle golden set (S3.1 / M3.5 seed)",
+  "note": "Shared question set for the e7.legalbattle comparative benchmark (kainos-logos vs frontier LLMs, identical questions, pinned versions). Format per the build plan: question, jurisdiction, expected answer, expected citation(s) + span, tier of authority, pin. House wire format is JSON (the 'YAML' in the plan sketch is superseded by the house format; the field schema is kept).",
+  "seeds": [
+    {
+      "id": "leddom-golden-referenced",
+      "kind": "referenced",
+      "provenance": "legal-doom's own north-star golden set — referenced at the pin, not copied (the standing rule: reference, don't copy). The file identity below is checked by the loader on every load.",
+      "checkout": "mod-kl/legal-doom",
+      "commit": "ff281371ecd5",
+      "path": "data/golden/golden.json",
+      "file_sha256": "42205f7eee70028de7c8be9628c77a1d2a2d2a6bfd15d1c49e34c3550c61aeb4",
+      "count": 264,
+      "jurisdictions": "264 goldens across the state packs (TN 24, FL 7, GA 5, plus the day-to-day verticals of the other state packs)",
+      "tier": "T1 (each golden's expected citations are span-locked to the pinned codex the set was built against)"
+    },
+    {
+      "id": "estate-ga",
+      "kind": "local",
+      "provenance": "Real questions minted from the live estate matters (the S3.1 'estate session GA questions'). Each carries the T1 citation the estate memos pulled — with an HONEST coverage status against the current GA pack pin.",
+      "file": "estate-ga.json"
+    }
+  ],
+  "coverage_finding": {
+    "ga_pin": "ga-ocga-2025-sup3 (526 sections, a day-to-day selection)",
+    "finding": "The estate matters' titles (tit. 53 trusts, tit. 31 health-care directives, tit. 44 probate, tit. 10 probate code, tit. 18 wills) are NOT in the pinned GA pack. The memos' GA citations are therefore T2 (fetched + cited, not codex-verified) against the current pin.",
+    "honesty": "The benchmark must report this axis, not hide it: a Kainos instance answers GA trust questions only after the pack is extended (the named-gap / P11 discipline measured outward); frontier LLMs answer from an unverifiable trained mixture. The codex extension (estate titles into the GA pack) is a legal-doom work item, filed as a feature request per the non-interference contract.",
+    "status": "open"
+  }
+}
