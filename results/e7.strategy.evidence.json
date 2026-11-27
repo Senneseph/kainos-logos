@@ -1,0 +1,65 @@
+{
+ "commit": "unknown",
+ "checks": [
+  {
+   "n": 1,
+   "ok": true,
+   "label": "module: id 'strategy', own board prefix, 2 ingest classes (trusted card / untrusted proposal), 6 capabilities"
+  },
+  {
+   "n": 2,
+   "ok": true,
+   "label": "add_strategy: owner card lands as a hypothesis, slug id"
+  },
+  {
+   "n": 3,
+   "ok": true,
+   "label": "duplicate card refused: cards are versions, not upserts"
+  },
+  {
+   "n": 4,
+   "ok": true,
+   "label": "proposal without a proposer refused: the lane is provenanced"
+  },
+  {
+   "n": 5,
+   "ok": true,
+   "label": "propose_strategy: untrusted lane, status 'proposed', provenanced to the proposer"
+  },
+  {
+   "n": 6,
+   "ok": true,
+   "label": "a proposal cannot be promoted: promotion stands on the outcome ledger, not the card's rank"
+  },
+  {
+   "n": 7,
+   "ok": true,
+   "label": "a win outcome: card moves to 'tested' \u2014 promotion is NEVER automatic"
+  },
+  {
+   "n": 8,
+   "ok": true,
+   "label": "owner promotion: allowed only with the logged win, evidence attached"
+  },
+  {
+   "n": 9,
+   "ok": true,
+   "label": "a backfire is learned AGAINST: status 'backfired' (honest learning, not sycophancy)"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "label": "boundary: invalid result and unknown strategy both refused with named errors"
+  },
+  {
+   "n": 11,
+   "ok": true,
+   "label": "the card keeps doctrine (codex, T1) and strategy (owner, proven by outcomes) separate and labeled"
+  },
+  {
+   "n": 12,
+   "ok": true,
+   "label": "twin run: two fresh lifecycles serialize byte-identically"
+  }
+ ]
+}

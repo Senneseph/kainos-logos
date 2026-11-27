@@ -70,6 +70,7 @@ from kainos.module.bench_pazaak import E7_PazaakExperiment
 from kainos.multimodal.bench import E3_4Experiment
 from kainos.projection.bench import E3_6Experiment
 from kainos.puzzle.bench import E4_1Experiment
+from kainos.strategy.bench_strategy import E7_StrategyExperiment
 from kainos.tutor.bench import E6_1Experiment
 from kainos.tutor.e62 import E6_2Experiment
 from kainos.tutor.e64 import E6_4Experiment
@@ -213,6 +214,7 @@ REGISTRY: dict[str, Experiment] = {
     "e7.dnd": E7_DndExperiment(),
     "e7.agenda": E7_AgendaExperiment(),
     "e7.cases": E7_CasesExperiment(),
+    "e7.strategy": E7_StrategyExperiment(),
     "e7.devref": E7_DevrefExperiment(),
     "e7.legal": E7_LegalExperiment(),
 }

@@ -1325,3 +1325,64 @@ twin-store determinism) + bench **`e7.cases` 12/12** through the
 harness (the twin run is byte-identical). The estate workstream's
 memos become the first live matters against the running store — the
 migration is both the test and the demo.
+
+## ADR-0034: Strategy — the argument-strategy board; outcomes as promotion evidence (build plan S3/M3.6, 2026-11-27)
+
+**Context.** The owner's argument strategies — the moves that "appeal
+to common, jury-sensitive issues that transcend legal doctrine" —
+were being carried in conversation and memos: unversioned, unproven,
+and at risk of being conflated with doctrine (the standing rule that
+doctrine and strategy must never be conflated in an answer had no
+machine surface). The program (01-case-infrastructure, M3.6) declared
+the shape: a strategy card (situation class, move, principle tags,
+codex refs, target tribunal) on its OWN board, separate from the
+doctrine board, with a promotion loop that applies the platform's own
+promotion discipline to rhetoric — a hypothesis until used, the
+outcome observed, a win promoting (with the ledger as evidence), a
+backfire recorded. The bridge LLM (S5) will want a lane to propose
+strategies; the standing rule for untrusted material (T3 may inform,
+may not lead) says that lane is propose-only.
+
+**Decision.** A `kainos.strategy` module (kainos/module/1, board
+prefix `strategy`, six capabilities) over a local SQLite ledger (no
+wall clock — every date is the caller's `as_of`; twin runs are
+byte-identical, a bench axis). The state machine:
+
+* `hypothesis` — an owner-declared card (ingest class
+  `strategy-card`, trusted): the owner's own move, stated, unused.
+* `proposed` — a bridge-LLM card (ingest class `model-proposal`,
+  untrusted, host-capped): provenanced to the proposer; it may never
+  be promoted on its rank — it must earn an outcome first, and its
+  adoption is the owner's act.
+* `tested` — the first non-backfire outcome has been recorded. A WIN
+  alone moves a card here and makes promotion AVAILABLE; promotion is
+  never automatic — the win's pleasantness is not the evidence, the
+  outcome ledger is.
+* `promoted` — only by the owner's explicit `promote_strategy`, which
+  is REFUSED (named gap) unless a win outcome is logged. This is the
+  anti-sycophancy gate: a card is promoted on its record, not on how
+  well it argues.
+* `backfired` — a recorded backfire (escalated fees, a triggered
+  counterclaim): learned AGAINST. Recording failures, not just wins,
+  is what makes the loop honest.
+
+The card always carries the explicit doctrine/strategy separation:
+`doctrine_refs` point at the codex board (T1, span-locked, validated
+there), the move is the owner's rhetoric on this board, proven by
+outcomes — different kinds of fact, labeled, never merged in an
+answer.
+
+**Consequences.** (1) The strategy board is a second, permanent
+board in the Space, beside the codex and the cases matters; its
+`doctrine_refs` are references INTO the codex, not copies — the
+codex stays the single home for what the law says. (2) The bridge
+LLM's first concrete, constrained surface (S5) is defined now:
+`propose_strategy` is the only strategy capability it may call, and
+the ingest class says so in the manifest. (3) Outcomes are ledgered
+forever (used_when, against, result, note) — the evidence a
+promotion stands on is inspectable, the way a decision is on the
+cases board. (4) No agenda seam yet: a strategy board does not emit
+alerts (nothing on it is time-bounded); it joins the corpus (S5) as
+a source class once outcomes accumulate. (5) The two seed cards are
+recorded verbatim from the owner (2026-11-26) as hypotheses — the
+board starts from the owner's own words, not from a model's.

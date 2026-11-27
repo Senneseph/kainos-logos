@@ -1,0 +1,19 @@
+{
+  "config": {
+    "commit": "unknown",
+    "dataset_hash": null,
+    "metric": "passed narrative checks (of 12)",
+    "seed": 0,
+    "threshold": "== 12"
+  },
+  "evidence": [
+    "results/e7.strategy.evidence.json"
+  ],
+  "hypothesis": "the owner's argument strategies are a versioned board of strategy cards on their own board (separate from the doctrine board, never merged): a declared card is a hypothesis, the bridge LLM may only propose (untrusted, provenanced), a win outcome makes promotion available but never automatic, promotion is the owner's call refused without a logged win, a backfire is learned against, the card labels doctrine vs strategy, and a twin run is byte-identical",
+  "metric": "passed narrative checks (of 12)",
+  "name": "e7.strategy",
+  "passed": true,
+  "skipped": false,
+  "threshold": "== 12",
+  "value": 12.0
+}

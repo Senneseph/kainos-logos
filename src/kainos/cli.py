@@ -88,6 +88,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _agenda(args)
         if args.domain == "cases":
             return _cases(args)
+        if args.domain == "strategy":
+            return _strategy(args)
         if args.domain == "ir":
             return _ir_validate(args.file)
         if args.domain == "experiment":
@@ -253,6 +255,18 @@ def _agenda(args) -> int:
             elif args.deadline_command == "list":
                 for d in store.deadlines(project_id=args.project):
                     print(f"{d['id']}\t{d['project_id']}\t{d['label']}\t{d['due']:.0f}\t{d['effort_s']}\t{d['status']}")
+            elif args.deadline_command == "ingest-cases":
+                proj = _must_project(store, args.project)
+                from kainos.agenda.cases_bridge import sync_cases_deadlines
+                rep = sync_cases_deadlines(store, args.cases_db, proj.id, args.as_of)
+                store.add_event(
+                    "cases_deadlines_synced",
+                    proj.id,
+                    {"copied": len(rep["copied"]), "unchanged": len(rep["unchanged"]),
+                     "closed": len(rep["closed"])},
+                )
+                import json as _json
+                print(_json.dumps(rep, indent=1, sort_keys=True, default=str))
             else:
                 return 2
             return 0
@@ -338,6 +352,59 @@ def _cases(args) -> int:
         data = call("matters", {})
     else:  # pragma: no cover
         raise CliError(f"unhandled cases command: {cmd!r}")
+    print(json.dumps(data, indent=1, sort_keys=True, default=str))
+    return 0
+
+
+def _strategy(args) -> int:
+    """``kainos strategy add|propose|outcome|promote|card|list`` (ADR-0034)."""
+    from kainos.module.base import CapabilityGap
+    from kainos.module.space import Space
+
+    from .strategy import StrategyModule
+
+    space = Space()
+    m = StrategyModule(db=args.db)
+    space.install(m)
+    board = space._seats["strategy"].board
+
+    def call(cap: str, payload: dict) -> dict:
+        try:
+            return m.provide(cap, payload, board)[-1].context.data
+        except CapabilityGap as e:
+            raise CliError(str(e))
+
+    cmd = args.command
+    if cmd == "add":
+        data = call("add_strategy", {
+            "situation_class": args.situation, "move": args.move,
+            "principle_tags": json.loads(args.tags) if args.tags else [],
+            "doctrine_refs": json.loads(args.refs) if args.refs else [],
+            "target_tribunal": args.tribunal,
+            "id": args.id, "as_of": args.as_of})
+    elif cmd == "propose":
+        data = call("propose_strategy", {
+            "situation_class": args.situation, "move": args.move,
+            "principle_tags": json.loads(args.tags) if args.tags else [],
+            "doctrine_refs": json.loads(args.refs) if args.refs else [],
+            "target_tribunal": args.tribunal,
+            "proposer": args.proposer,
+            "id": args.id, "as_of": args.as_of})
+    elif cmd == "outcome":
+        data = call("record_outcome", {
+            "strategy": args.strategy,
+            "used_when": args.used_when, "against": args.against,
+            "result": args.result, "note": args.note,
+            "as_of": args.as_of})
+    elif cmd == "promote":
+        data = call("promote_strategy", {
+            "strategy": args.strategy, "as_of": args.as_of})
+    elif cmd == "card":
+        data = call("strategy_card", {"strategy": args.strategy})
+    elif cmd == "list":
+        data = call("strategies", {})
+    else:  # pragma: no cover
+        raise CliError(f"unhandled strategy command: {cmd!r}")
     print(json.dumps(data, indent=1, sort_keys=True, default=str))
     return 0
 
@@ -536,6 +603,11 @@ def build_parser() -> argparse.ArgumentParser:
     pdl = dd_s.add_parser("list", help="list deadline facts")
     pdl.add_argument("--project", default=None)
     pdl.add_argument("--db", default="data/agenda.sqlite")
+    pci = dd_s.add_parser("ingest-cases", help="the M3.4 seam: copy matter deadline facts from a cases store (idempotent)")
+    pci.add_argument("--project", required=True)
+    pci.add_argument("--cases-db", required=True, help="path to the cases sqlite ledger")
+    pci.add_argument("--as-of", required=True, help="ISO date (the recorded creation date; no wall clock)")
+    pci.add_argument("--db", default="data/agenda.sqlite")
 
     cs = domains.add_parser("cases", help="case matters: tiered evidence, codex answers, owner decisions (ADR-0033)")
     c = cs.add_subparsers(dest="command", required=True)
@@ -589,6 +661,46 @@ def build_parser() -> argparse.ArgumentParser:
     crep.add_argument("--db", default="data/cases.sqlite")
     cml = c.add_parser("matters", help="list the ledger's matters")
     cml.add_argument("--db", default="data/cases.sqlite")
+
+    st = domains.add_parser("strategy", help="the argument-strategy board: cards, outcomes, promotion (ADR-0034)")
+    s = st.add_subparsers(dest="command", required=True)
+    sdb = "data/strategy.sqlite"
+    sadd = s.add_parser("add", help="declare an owner strategy card (hypothesis)")
+    sadd.add_argument("--situation", required=True, help="the situation class, in the owner's words")
+    sadd.add_argument("--move", required=True, help="the argument move")
+    sadd.add_argument("--tags", default=None, help="JSON list of principle tags")
+    sadd.add_argument("--refs", default=None, help="JSON list of codex citation refs (doctrine the move leans on)")
+    sadd.add_argument("--tribunal", default="any", help="the target tribunal (default: any)")
+    sadd.add_argument("--id", default=None, help="explicit strategy id (default: slug of situation|move)")
+    sadd.add_argument("--as-of", required=True, help="ISO date (the module keeps no wall clock)")
+    sadd.add_argument("--db", default=sdb)
+    spro = s.add_parser("propose", help="the untrusted lane: the bridge LLM proposes (never adds or promotes)")
+    spro.add_argument("--situation", required=True)
+    spro.add_argument("--move", required=True)
+    spro.add_argument("--tags", default=None)
+    spro.add_argument("--refs", default=None)
+    spro.add_argument("--tribunal", default="any")
+    spro.add_argument("--id", default=None)
+    spro.add_argument("--proposer", required=True, help="whoever proposed (the lane is provenanced)")
+    spro.add_argument("--as-of", required=True)
+    spro.add_argument("--db", default=sdb)
+    sout = s.add_parser("outcome", help="record an outcome (the promotion evidence)")
+    sout.add_argument("--strategy", required=True)
+    sout.add_argument("--used-when", required=True, help="ISO date the move was used")
+    sout.add_argument("--against", required=True, help="who it was used against")
+    sout.add_argument("--result", required=True, choices=["win", "loss", "backfire", "inconclusive"])
+    sout.add_argument("--note", default=None)
+    sout.add_argument("--as-of", required=True)
+    sout.add_argument("--db", default=sdb)
+    sprom = s.add_parser("promote", help="the owner's call: refused without a logged win")
+    sprom.add_argument("--strategy", required=True)
+    sprom.add_argument("--as-of", required=True)
+    sprom.add_argument("--db", default=sdb)
+    scard = s.add_parser("card", help="the full card (outcomes + the doctrine/strategy separation)")
+    scard.add_argument("--strategy", required=True)
+    scard.add_argument("--db", default=sdb)
+    slist = s.add_parser("list", help="the board's cards")
+    slist.add_argument("--db", default=sdb)
 
     cp = domains.add_parser("corpus", help="white-matter corpus export (04-W0)")
     csub = cp.add_subparsers(dest="command", required=True)

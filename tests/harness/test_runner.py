@@ -213,6 +213,7 @@ def test_selected_all_phase_and_errors():
         "e7.legal",
         "e7.module",
         "e7.pazaak",
+        "e7.strategy",
     ]
     assert [e.name for e in selected(phase=0)] == ["dummy"]
     assert [e.name for e in selected(phase=1)] == [
