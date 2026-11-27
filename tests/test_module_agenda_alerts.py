@@ -400,3 +400,75 @@ def test_ingest_survives_permission_denied_dir(tmp_path: Path, monkeypatch: pyte
     # the locked dir itself is skipped; nothing under it leaks in
     assert "locked" not in projects
     assert not any(str(pr.path).startswith(locked_str) for pr in projects.values())
+
+
+# ------------------------------------------------------------ the day planner
+
+
+def _day_world(tmp_path: Path) -> AgendaStore:
+    store = AgendaStore(str(tmp_path / "day.sqlite"))
+    ingest_local(store, tmp_path)
+    return store
+
+
+def test_day_plan_deadline_first_and_deterministic(tmp_path: Path) -> None:
+    from kainos.agenda.dayplan import plan_day
+
+    store = _day_world(tmp_path)
+    store.upsert_task("world", "task one", reference="T1")
+    store.upsert_task("world", "task two", reference="T2")
+    store.deadline_add("world", "file the motion", due=100_000.0, effort_s=2 * 1500)
+    a = plan_day(store, "world", now=1_000.0, day_end=1_000.0 + 6 * 3600)
+    b = plan_day(store, "world", now=1_000.0, day_end=1_000.0 + 6 * 3600)
+    assert a.fingerprint() == b.fingerprint()  # deterministic
+    work = [bl for bl in a.blocks if bl.kind == "work"]
+    # deadline windows come first (two of them: effort 2 windows), then tasks in board order
+    assert [w.ref for w in work[:4]] == ["dl:1", "dl:1", "T1", "T2"]
+    assert a.fits
+    # breaks: every work window is followed by a break unless the day ends
+    kinds = [bl.kind for bl in a.blocks]
+    assert kinds.count("break") >= 3
+    # the long break lands on the 4th work window
+    assert "long_break" in kinds
+
+
+def test_day_plan_overflow_is_carryover_not_fabrication(tmp_path: Path) -> None:
+    from kainos.agenda.dayplan import plan_day
+
+    store = _day_world(tmp_path)
+    for i in range(10):
+        store.upsert_task("world", f"task {i}", reference=f"T{i}")
+    # budget fits exactly 2 work windows + 1 break: 1500+300+1500 = 3300s
+    a = plan_day(store, "world", now=0.0, day_end=3300.0)
+    assert a.fits is False
+    work = [bl for bl in a.blocks if bl.kind == "work"]
+    assert [w.ref for w in work] == ["T0", "T1"]
+    assert a.blocks[-1].end <= a.day_end  # nothing past the budget
+    assert a.carryover == ("T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9")
+
+
+def test_day_plan_past_deadline_goes_to_the_risk_card_not_the_plan(tmp_path: Path) -> None:
+    from kainos.agenda.dayplan import plan_day
+
+    store = _day_world(tmp_path)
+    store.deadline_add("world", "already late", due=500.0, effort_s=1500)
+    store.upsert_task("world", "task", reference="T1")
+    a = plan_day(store, "world", now=1_000.0, day_end=10_000.0)
+    work = [bl for bl in a.blocks if bl.kind == "work"]
+    assert [w.ref for w in work] == ["T1"]  # the late deadline is not scheduled
+
+
+def test_deadline_risk_sync_from_store_rows(tmp_path: Path) -> None:
+    from kainos.agenda.alerts import AlertEngine, deadline_risk_sync
+
+    store = _day_world(tmp_path)
+    alerts = AlertEngine(store)
+    store.deadline_add("world", "file the motion", due=200_000.0, effort_s=3600)
+    assert deadline_risk_sync(store, alerts, now=100.0) == []  # outside the 24h window
+    (_cid,) = deadline_risk_sync(store, alerts, now=200_000.0 - 24 * 3600 + 10)
+    assert deadline_risk_sync(store, alerts, now=200_000.0) == []  # once, ever
+    # a rescheduled deadline (new due) fires once, for itself
+    store.deadline_add("world", "file the motion", due=210_000.0, effort_s=3600)
+    opened = deadline_risk_sync(store, alerts, now=210_000.0 - 24 * 3600 + 10)
+    assert len(opened) == 1
+    assert len(store.hitl_cards(status="open")) == 2

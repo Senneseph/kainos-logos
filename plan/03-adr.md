@@ -1233,15 +1233,31 @@ any process:
   3.12's `Path.exists()` swallows only ENOENT-class errors,
   `is_dir()` propagates EACCES.
 
-- **Gates:** `tests/test_module_agenda_alerts.py` (14: the once rule
+- **The day planner** (`dayplan.py`, same sprint): deadlines are
+  first-class facts (a `deadlines` table; `kainos agenda deadline
+  add/list`); the serve tick turns in-window deadline rows into
+  `deadline_at_risk` cards (keyed `deadline:<label>@<due>` — a
+  rescheduled deadline fires once, for itself). `plan_day` is a pure
+  function of (store state, now, day_end, params): deadline windows
+  first (by due), then open tasks in board order, a short break after
+  every window (the long break every 4th), and **overflow is
+  carryover, never fabricated capacity** — the P11 contract in the
+  time domain. The plan's sha256 fingerprint is the ledgered/compared
+  fact. `kainos agenda day plan` renders it; the PWA shows it per
+  project (`/api/dayplan`).
+- **Gates:** `tests/test_module_agenda_alerts.py` (18: the once rule
   per class — proposal/emergency/milestone/deadline fire once and a
   restarted `CardSync` reopens nothing; overrun tick-early/at-window/
   every-later-tick; extend/finish/reschedule windows; one-shot
   decisions; the service API over a real socket incl. 409 on double
   decide; the PWA shell served; the Kanboard HITL mirror idempotent +
   closing decided cards; ingest survives a permission-denied dir;
-  workflow invariants still hold). Bench `e7.agenda` extended to 18
-  checks (14–18 = the five alert classes, each exactly once, incl. the
+  workflow invariants still hold; the day plan deterministic +
+  deadline-first + overflow-as-carryover; deadline risk sync from
+  store rows). Bench `e7.agenda` extended to **20 checks** (14–18 =
+  the five alert classes, each exactly once; 19–20 = the day plan;
   twin-run byte-identical ledger). **Live smoke 2026-11-26:** `kainos
   agenda serve` on :8096 — health OK, PWA shell + manifest + app.js +
-  sw.js all 200, activity start OK.
+  sw.js all 200, activity start OK; `agenda day plan` on the live board
+  (read-only, deterministic fingerprint) and on a copy with a deadline
+  (deadline window first + break); `/api/dayplan` 200.

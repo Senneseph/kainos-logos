@@ -383,6 +383,32 @@ def _run_narrative() -> tuple[AgendaStore, dict[str, Any]]:
             and by_class_now(store, "deadline_at_risk") == 1,
             "all five alert classes present, each exactly once (6 cards: the failure mode is a missed or doubled alert)",
         )
+
+        # day planner: deadline facts first, deterministic, overflow is
+        # carryover (never fabricated capacity)
+        from kainos.agenda.dayplan import plan_day
+
+        store.deadline_add("alpha", "ship the bench", due=1_000_000.0, effort_s=2 * 1500)
+        d1 = plan_day(store, "alpha", now=1_000.0, day_end=1_000.0 + 6 * 3600)
+        d2 = plan_day(store, "alpha", now=1_000.0, day_end=1_000.0 + 6 * 3600)
+        d3 = plan_day(store, "alpha", now=1_000.0, day_end=1_000.0 + 6 * 3600)
+        work = [b.ref for b in d1.blocks if b.kind == "work"]
+        _check(
+            19,
+            d1.fingerprint() == d2.fingerprint() == d3.fingerprint()
+            and work[:2] == ["dl:1", "dl:1"]
+            and d1.blocks[-1].end <= d1.day_end,
+            "day plan: deterministic (byte-identical fingerprint), deadline windows first, nothing past the budget",
+        )
+        tight = plan_day(store, "alpha", now=0.0, day_end=3300.0)
+        _check(
+            20,
+            not tight.fits
+            and [b.ref for b in tight.blocks if b.kind == "work"] == ["dl:1", "dl:1"]
+            and tight.carryover == ("wf-1-m1-002", "wf-1-m2-003")
+            and len([b for b in tight.blocks if b.kind == "break"]) == 1,
+            "day plan overflow: a 2-window budget takes the two deadline windows + one break; the rest is carryover, not fabricated",
+        )
         return store, {"wf": wf}
 
 
@@ -422,6 +448,7 @@ def narrative() -> dict[str, Any]:
         "identities": "mr-meeseeks (developer, src/+make): clean x2 + rogue (refused) + stale (caught)",
         "devref": "stale_reference + version_mismatch caught against the fixture pack",
         "alerts": "5 classes x exactly-once: proposal_approval, emergency_meeting, milestone_complete(2), activity_overrun, deadline_at_risk",
+        "dayplan": "deadline-first, deterministic, overflow = carryover",
         "ledger_bytes": len(seq1),
     }
 
@@ -445,11 +472,13 @@ class E7_AgendaExperiment:
         "ledgered and never executed, the devref contract catching stale "
         "references and version drift against the pinned pack, every alert "
         "class firing exactly once (the failure mode is a missed or doubled "
-        "alert), and the whole narrative twin-running byte-identical (ledger "
-        "reconstruction, not in-memory state)"
+        "alert), the day plan deterministic with deadline facts first and "
+        "overflow as carryover (never fabricated capacity), and the whole "
+        "narrative twin-running byte-identical (ledger reconstruction, not "
+        "in-memory state)"
     )
-    metric = "passed narrative checks (of 18)"
-    threshold = "== 18"
+    metric = "passed narrative checks (of 20)"
+    threshold = "== 20"
 
     def run(self) -> Result:
         from kainos.harness.paths import default_results_dir
@@ -485,7 +514,7 @@ class E7_AgendaExperiment:
         )
         return Result(
             name=self.name,
-            passed=passed == 18,
+            passed=passed == 20,
             value=float(passed),
             evidence=[ev_p],
             config={"commit": commit, "metric": self.metric, "threshold": self.threshold},
@@ -496,11 +525,11 @@ def main() -> int:
     run_checks()
     for n, ok, label in _RESULTS:
         mark = "PASS" if ok else "FAIL"
-        print(f"  [{n:2d}/18] {mark} - {label}")
+        print(f"  [{n:2d}/20] {mark} - {label}")
     passed = sum(1 for _, ok, _ in _RESULTS if ok)
-    if passed != 18:
-        print(f"\ne7.agenda FAILED: {passed}/18")
-    return 0 if passed == 18 else 1
+    if passed != 20:
+        print(f"\ne7.agenda FAILED: {passed}/20")
+    return 0 if passed == 20 else 1
 
 
 if __name__ == "__main__":

@@ -101,6 +101,16 @@ CREATE TABLE IF NOT EXISTS activities (
   how TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_act_status ON activities(status);
+CREATE TABLE IF NOT EXISTS deadlines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id TEXT NOT NULL,
+  label TEXT NOT NULL,
+  due REAL NOT NULL,
+  effort_s INTEGER NOT NULL DEFAULT 3600,
+  status TEXT NOT NULL DEFAULT 'open',
+  created TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_dl_project ON deadlines(project_id, status);
 """
 
 
@@ -523,6 +533,40 @@ class AgendaStore:
     @_write
     def activity_close(self, activity_id: int, how: str) -> None:
         self._db.execute("UPDATE activities SET status = 'closed', how = ? WHERE id = ?", (how, activity_id))
+        self._db.commit()
+
+    # ------------------------------------------------------------- deadlines
+
+    @_write
+    def deadline_add(self, project_id: str, label: str, due: float, effort_s: int = 3600) -> int:
+        cur = self._db.execute(
+            "INSERT INTO deadlines (project_id, label, due, effort_s, status, created) VALUES (?, ?, ?, ?, 'open', ?)",
+            (project_id, label, due, effort_s, _now()),
+        )
+        self._db.commit()
+        assert cur.lastrowid is not None
+        return int(cur.lastrowid)
+
+    def deadlines(self, project_id: str | None = None, status: str | None = None) -> list[dict[str, Any]]:
+        q = "SELECT * FROM deadlines"
+        conds: list[str] = []
+        args: list[Any] = []
+        if project_id:
+            conds.append("project_id = ?")
+            args.append(project_id)
+        if status:
+            conds.append("status = ?")
+            args.append(status)
+        if conds:
+            q += " WHERE " + " AND ".join(conds)
+        q += " ORDER BY due, id"
+        return [dict(r) for r in self._db.execute(q, args).fetchall()]
+
+    @_write
+    def deadline_close(self, deadline_id: int, how: str = "done") -> None:
+        self._db.execute(
+            "UPDATE deadlines SET status = ? WHERE id = ?", (how, deadline_id)
+        )
         self._db.commit()
 
 

@@ -21,6 +21,7 @@ from kainos.agenda.alerts import (
     AlertError,
     CardSync,
 )
+from kainos.agenda.dayplan import Block, DayPlan, plan_day
 from kainos.agenda.ingest import (
     IngestError,
     ingest,
@@ -51,7 +52,9 @@ __all__ = [
     "AgendaStore",
     "AlertEngine",
     "AlertError",
+    "Block",
     "CardSync",
+    "DayPlan",
     "IdentityScope",
     "IngestError",
     "KanboardClient",
@@ -64,6 +67,7 @@ __all__ = [
     "ingest_github",
     "ingest_local",
     "migrate_op",
+    "plan_day",
     "pull",
     "push",
     "scan_github",
