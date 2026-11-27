@@ -1,0 +1,95 @@
+{
+ "commit": "e53fb89",
+ "checks": [
+  {
+   "n": 1,
+   "ok": true,
+   "label": "world tree ingested (4 projects: world+alpha+beta+gamma-notes)"
+  },
+  {
+   "n": 2,
+   "ok": true,
+   "label": "re-scan is idempotent (zero events)"
+  },
+  {
+   "n": 3,
+   "ok": true,
+   "label": "proposal ledgered with proposer"
+  },
+  {
+   "n": 4,
+   "ok": true,
+   "label": "project meeting ledgered with participants"
+  },
+  {
+   "n": 5,
+   "ok": true,
+   "label": "approval names its approver (the owner seat)"
+  },
+  {
+   "n": 6,
+   "ok": true,
+   "label": "invariant: no task executes before decomposition completes"
+  },
+  {
+   "n": 7,
+   "ok": true,
+   "label": "full decomposition: every milestone gets its tasks before anything runs"
+  },
+  {
+   "n": 8,
+   "ok": true,
+   "label": "summon: fresh context + scoped execution (make test ran once, in scope)"
+  },
+  {
+   "n": 9,
+   "ok": true,
+   "label": "memory rotate: identical card -> identical fresh context (deterministic)"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "label": "out-of-scope call: ledgered scope_violation, NEVER executed (raw executor never called)"
+  },
+  {
+   "n": 11,
+   "ok": true,
+   "label": "devref contract: stale_reference (trap-set rename) + version_mismatch (pack pins 4.23.0) caught"
+  },
+  {
+   "n": 12,
+   "ok": true,
+   "label": "goal closed: milestone approval needs its meeting; the narrator's narrative is ledgered"
+  },
+  {
+   "n": 14,
+   "ok": true,
+   "label": "alert classes from the ledger: proposal_approval x1, emergency_meeting x1, milestone_complete x2 (per event) \u2014 the first sync reconciles"
+  },
+  {
+   "n": 15,
+   "ok": true,
+   "label": "the once rule: repeat syncs and a restarted CardSync never reopen a card (keyed existence in the ledger)"
+  },
+  {
+   "n": 16,
+   "ok": true,
+   "label": "alert class activity_overrun: tick early -> none; at window end -> exactly one card; every later tick -> none"
+  },
+  {
+   "n": 17,
+   "ok": true,
+   "label": "alert class deadline_at_risk: outside window -> none; inside -> exactly one card; repeat -> none"
+  },
+  {
+   "n": 18,
+   "ok": true,
+   "label": "all five alert classes present, each exactly once (6 cards: the failure mode is a missed or doubled alert)"
+  },
+  {
+   "n": 13,
+   "ok": true,
+   "label": "twin-run: two fresh runs -> byte-identical ledger sequences"
+  }
+ ]
+}

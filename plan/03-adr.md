@@ -1176,3 +1176,72 @@ repo — it is the platform's own memory):
   (the full attack-pattern narrative + twin-run) registers with S1b,
   when the workflow/runner/identities land.
 
+
+## ADR-0032: S1c — the HITL card contract and the exactly-once alert rule (owner build plan, 2026-11-26)
+
+**Context.** 02 §6 fixes the contract: the HITL card is
+`{what, options[], context}`; no card means no action required; the
+alert classes (proposal approval, emergency meeting, activity overrun
+(Pomodoro: finish/extend/reschedule), milestone complete,
+deadline-at-risk) are **bench fixtures** — each must fire exactly once
+per fixture and never twice, because the failure mode is a *missed*
+alert (or a duplicate that trains the owner to ignore the phone). The
+client is the PWA (dnd-PWA pattern: installable, service-worker shell,
+offline queue) that the Palm Pixi Plus picks up when the webOS install
+exists; the Pixi's idle battery profile means the client must be
+long-poll, not websocket.
+
+**Decision.** The alert layer is deterministic ledger logic with an
+injected clock, so "exactly once" is a property of the ledger, not of
+any process:
+
+- **Once by key, ever.** A card key (e.g. `wf:<id>:proposal`,
+  `wf:<id>:help:<event-id>`, `wf:<id>:ms:<milestone>`,
+  `activity:<id>:w<n>`, `deadline:<text>`) fires exactly once:
+  `open_card` checks key existence in **any** state (open *or*
+  decided) and returns `None` otherwise. Decisions are one-shot (a
+  decided card cannot be decided again).
+- **Reconcile, don't remember.** `CardSync` has no persistent cursor:
+  the first `sync()` walks the whole ledger and opens cards for every
+  candidate event; the key check makes a restarted service reopen
+  nothing. A cursor that can be lost is exactly how alerts get missed.
+- **The Pomodoro layer** (`ActivityEngine`) is window-based with an
+  injected `now()`: each window fires its overrun card at window end
+  and never again (`alerted` flag + card key `activity:<id>:w<n>`);
+  `extend` starts a new window (which may fire once, for itself),
+  `reschedule` defers the start, `finish` closes.
+- **The service** (`kainos agenda serve`) is stdlib-only (no deps):
+  JSON API (`/api/projects`, `/api/tasks`, `/api/alerts`,
+  `/api/activities`, decide/start POSTs) + the built PWA shell + a 1s
+  tick thread (`CardSync.sync()` → `ActivityEngine.tick()` → optional
+  Kanboard HITL mirror, idempotent by `hitl-<id>` reference). The
+  store is shared across threads: `check_same_thread=False` + WAL +
+  write-serialization (the request threads must never race the tick
+  thread).
+- **The PWA is TypeScript** (ledger 07: the human surface is TS):
+  `web/src/app.ts` + `web/src/sw.ts`, built by `web/build.sh` (bun,
+  tsc fallback) into `web/dist/`. Shell = cache-first; `/api` =
+  network-first with stale fallback; 30s refresh (idle-battery over
+  latency — a Pomodoro card is found within a window anyway);
+  `visibilitychange` refreshes on phone wake. The service is Python
+  *by architecture* (platform core, stdlib, no deps) — it is the
+  machine side of the loop, and its retirement is "the TS agenda
+  service re-implements the same contract" (same row as Kanboard).
+- **Scan robustness:** the world-tree ingest must survive a real
+  filesystem — restricted dirs (the systemd-private-dir class) are
+  skipped, not fatal (`_safe_exists` / `_is_dir` / `_iterdirs`);
+  3.12's `Path.exists()` swallows only ENOENT-class errors,
+  `is_dir()` propagates EACCES.
+
+- **Gates:** `tests/test_module_agenda_alerts.py` (14: the once rule
+  per class — proposal/emergency/milestone/deadline fire once and a
+  restarted `CardSync` reopens nothing; overrun tick-early/at-window/
+  every-later-tick; extend/finish/reschedule windows; one-shot
+  decisions; the service API over a real socket incl. 409 on double
+  decide; the PWA shell served; the Kanboard HITL mirror idempotent +
+  closing decided cards; ingest survives a permission-denied dir;
+  workflow invariants still hold). Bench `e7.agenda` extended to 18
+  checks (14–18 = the five alert classes, each exactly once, incl. the
+  twin-run byte-identical ledger). **Live smoke 2026-11-26:** `kainos
+  agenda serve` on :8096 — health OK, PWA shell + manifest + app.js +
+  sw.js all 200, activity start OK.

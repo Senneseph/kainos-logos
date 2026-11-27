@@ -14,6 +14,13 @@ ADR-0031 is the governance record; the manifest schema is
 
 from __future__ import annotations
 
+from kainos.agenda.alerts import (
+    ALERT_CLASSES,
+    ActivityEngine,
+    AlertEngine,
+    AlertError,
+    CardSync,
+)
 from kainos.agenda.ingest import (
     IngestError,
     ingest,
@@ -36,10 +43,15 @@ from kainos.agenda.model import (
 from kainos.agenda.store import AgendaStore
 
 __all__ = [
+    "ALERT_CLASSES",
     "EVENTS",
     "SCHEMA_ID",
+    "ActivityEngine",
     "AgendaEvent",
     "AgendaStore",
+    "AlertEngine",
+    "AlertError",
+    "CardSync",
     "IdentityScope",
     "IngestError",
     "KanboardClient",

@@ -1,0 +1,19 @@
+{
+  "config": {
+    "commit": "e53fb89",
+    "dataset_hash": null,
+    "metric": "passed narrative checks (of 18)",
+    "seed": 0,
+    "threshold": "== 18"
+  },
+  "evidence": [
+    "results/e7.agenda.evidence.json"
+  ],
+  "hypothesis": "the built-in PM of record keeps the Project Attack Pattern honest: idempotent world-tree ingest, proposal/meeting/approval all ledgered, decomposition-before-execution, approvals always named, Meeseeks summoned with a fresh deterministic context, out-of-scope calls ledgered and never executed, the devref contract catching stale references and version drift against the pinned pack, every alert class firing exactly once (the failure mode is a missed or doubled alert), and the whole narrative twin-running byte-identical (ledger reconstruction, not in-memory state)",
+  "metric": "passed narrative checks (of 18)",
+  "name": "e7.agenda",
+  "passed": true,
+  "skipped": false,
+  "threshold": "== 18",
+  "value": 18.0
+}
