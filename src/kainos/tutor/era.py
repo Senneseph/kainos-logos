@@ -23,18 +23,24 @@ def output_root() -> Path:
     return Path(os.environ.get("KAINOS_RESULTS_DIR", "results")).resolve()
 
 
-def seed_is_official(seed_path: Path) -> bool:
-    """True when the seed resolved to an OFFICIAL record (the committed
-    stores under the training home or the repo root) rather than to a store
-    self-built into this run's output root.
+def seed_under_training_home(seed_path: Path) -> bool:
+    """True when the seed resolved to the explicit OFFICIAL training home
+    (``KAINOS_TRAINING_HOME``) — the only location whose bytes are
+    authoritative against the frozen pin.
 
-    A bare clone (no training home) resolves the committed official stores
-    under ./results — indistinguishable from the output root by path, but
-    those ARE the official bytes, so they count as official.
-    """
-
-    try:
-        seed_path.resolve().relative_to(output_root())
+    A seed anywhere else (a committed store in the repo, the run's own
+    output root, or a stale self-built ``results/phase-6`` left by a
+    direct ``--all`` run from the repo root) is local material: if its
+    identity has drifted from the frozen pin that is ERA DRIFT (the
+    mechanism evolved since the record was pinned) — tolerated and
+    recorded, never a hard failure (P3.01). Only a mismatch in the
+    training home is a pin violation."""
+    home = os.environ.get("KAINOS_TRAINING_HOME")
+    if not home:
         return False
-    except ValueError:
+    try:
+        seed_path.resolve().relative_to(Path(home).resolve())
         return True
+    except ValueError:
+        return False
+

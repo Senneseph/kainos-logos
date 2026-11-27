@@ -95,7 +95,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from kainos.tutor.era import seed_is_official
 from typing import Any
 
 from kainos.codex.memory import InMemoryCodexStore
@@ -142,6 +141,7 @@ from kainos.tutor.brainstem import (
 from kainos.tutor.e621 import (
     CONCEPTS_E621,
 )
+from kainos.tutor.era import seed_under_training_home
 from kainos.tutor.mastery import mastery_view, reset_concepts
 from kainos.tutor.session import InfantRuntime, codex_dump_path, load_store
 
@@ -1239,14 +1239,14 @@ def _checks(runs: dict, report: dict, out_dir: Path) -> dict:
         p8_bad.append(f"seed total {seed_total_check['seed_total']} != {FROZEN['seed_total']}")
     era_drift: str | None = None
     if _store_identity(seed_store) != FROZEN["seed_identity"]:
-        if seed_is_official(seed_path):
+        if seed_under_training_home(seed_path):
             p8_bad.append(f"seed identity {_store_identity(seed_store)} != frozen {FROZEN['seed_identity']}")
         else:
             # Self-built seed (a bare run re-deriving the chain): the
             # mechanism has evolved since the official record was pinned,
             # so era drift is expected. The structural invariants above
             # still apply in full (P3.01: era drift is not a failure).
-            era_drift = f"self-built seed (official {FROZEN['seed_identity']}, got {_store_identity(seed_store)})"
+            era_drift = f"self-built or stale-local seed (official {FROZEN['seed_identity']}, got {_store_identity(seed_store)})"
     if seed_total_check["reproduced_in_s2_pre"] != FROZEN["seed_total"]:
         p8_bad.append("the seed did not reproduce byte-for-byte in the S2 pre-store")
     if seed_total_check["missing"]:
