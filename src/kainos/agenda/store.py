@@ -538,10 +538,13 @@ class AgendaStore:
     # ------------------------------------------------------------- deadlines
 
     @_write
-    def deadline_add(self, project_id: str, label: str, due: float, effort_s: int = 3600) -> int:
+    def deadline_add(self, project_id: str, label: str, due: float,
+                     effort_s: int = 3600, created: str | None = None) -> int:
+        """created may be an explicit ISO date (no wall clock); the
+        bridge (cases -> agenda) passes its as_of."""
         cur = self._db.execute(
             "INSERT INTO deadlines (project_id, label, due, effort_s, status, created) VALUES (?, ?, ?, ?, 'open', ?)",
-            (project_id, label, due, effort_s, _now()),
+            (project_id, label, due, effort_s, created or _now()),
         )
         self._db.commit()
         assert cur.lastrowid is not None

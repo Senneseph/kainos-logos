@@ -472,3 +472,55 @@ def test_deadline_risk_sync_from_store_rows(tmp_path: Path) -> None:
     opened = deadline_risk_sync(store, alerts, now=210_000.0 - 24 * 3600 + 10)
     assert len(opened) == 1
     assert len(store.hitl_cards(status="open")) == 2
+
+
+def test_cases_deadlines_bridge_feeds_the_risk_cards(tmp_path: Path) -> None:
+    """M3.4 seam: matter deadline facts copy into the agenda store
+    idempotently, then the existing exactly-once risk sync fires."""
+    from kainos.agenda.alerts import AlertEngine, deadline_risk_sync
+    from kainos.agenda.cases_bridge import sync_cases_deadlines
+    from kainos.cases.store import CasesStore
+
+    # a cases ledger with one matter deadline (ISO date)
+    cdb = tmp_path / "cases.sqlite"
+    cases = CasesStore(cdb)
+    cases.open_matter("Benefits gate", "ga", "senneseph", "q", "2026-11-27")
+    cases.add_deadline("matter:benefits-gate", "ssi-runway", "2027-01-15",
+                       "memo 05", "2026-11-27")
+    cases.close()
+
+    store = _day_world(tmp_path)
+    # due 2027-01-15 -> epoch ~1.799e9; sync at a now far outside the
+    # window: no card yet
+    rep = sync_cases_deadlines(store, cdb, "world", "2026-11-27")
+    assert len(rep["copied"]) == 1
+    assert rep["copied"][0]["label"] == "cases:benefits-gate:ssi-runway"
+    dl = store.deadlines(project_id="world")[0]
+    due = dl["due"]
+
+    alerts = AlertEngine(store)
+    assert deadline_risk_sync(store, alerts, now=due - 24 * 3600 - 1) == []
+    (cid,) = deadline_risk_sync(store, alerts, now=due - 24 * 3600 + 1)
+    assert deadline_risk_sync(store, alerts, now=due) == []  # once, ever
+
+    # idempotent re-sync: nothing new, the card does not re-fire
+    rep2 = sync_cases_deadlines(store, cdb, "world", "2026-11-28")
+    assert rep2["copied"] == []
+    assert len(rep2["unchanged"]) == 1
+    assert len(store.hitl_cards(status="open")) == 1  # still exactly one
+
+    # a rescheduled deadline (new due) supersedes: the old row closes,
+    # the new one may fire once, for itself
+    cases = CasesStore(cdb)
+    cases.add_deadline("matter:benefits-gate", "ssi-runway", "2027-02-15",
+                       "memo 05 revised", "2026-11-28")
+    cases.close()
+    rep3 = sync_cases_deadlines(store, cdb, "world", "2026-11-28")
+    assert len(rep3["copied"]) == 1 and len(rep3["closed"]) == 1
+    statuses = {d["label"]: d["status"] for d in store.deadlines(project_id="world")}
+    assert statuses["cases:benefits-gate:ssi-runway"] == "open"
+    new_due = [d["due"] for d in store.deadlines(project_id="world", status="open")
+               if d["label"] == "cases:benefits-gate:ssi-runway"]
+    assert len(new_due) == 1 and new_due[0] != due
+    (cid2,) = deadline_risk_sync(store, alerts, now=new_due[0] - 24 * 3600 + 1)
+    assert cid2 != cid  # the new fact fired once, for itself
