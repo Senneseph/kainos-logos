@@ -1261,3 +1261,67 @@ any process:
   sw.js all 200, activity start OK; `agenda day plan` on the live board
   (read-only, deterministic fingerprint) and on a copy with a deadline
   (deadline window first + break); `/api/dayplan` 200.
+
+## ADR-0033: Cases — the L5 case brain as a module; research-tier provenance as a declared ingest class (build plan S3, 2026-11-27)
+
+**Context.** The estate session proved the shape and the gap: the
+owner's questions needed an answer tied to its evidence, its
+jurisdiction, its deadlines, and the owner's decisions — a *matter* —
+and the standing provenance rule (T1 pinned codex text / T2 cited web
+source / T3 model note) needed a place to be *enforced*, not merely
+*advised*. legal-doom's 7-layer architecture planned this as L5 ("case
+brain") and the MVP never built it.
+
+**Decision.** `kainos.cases` is a `kainos/module/1` module (the
+pattern: standalone ledger + thin module surface; leddom reasons, the
+module stores).
+
+* A **matter** = one legal question with an owner, jurisdiction,
+  status, and a provenance-tiered evidence trail. The ledger is a
+  local-only SQLite file (`KAINOS_CASES_DB` / default
+  `data/cases.sqlite`); every recorded date is the caller's `as_of` —
+  the module keeps no wall clock (twin-run determinism is a bench
+  axis).
+* **The new pattern: research-tier provenance as a declared ingest
+  class.** The manifest's `ingests` declares the three evidence kinds
+  with their trust class: `statute-span` (trusted — the pinned codex
+  text), `web-source` (trusted — fetched + cited + cached),
+  `model-note` (**untrusted** — host-capped to candidate by the
+  Space's existing P1 rule). The module's tier machinery (T1/T2/T3)
+  is the *consequence* of the declared trust class, and the standing
+  rule runs as a check on every answer and report: **a T3 item may
+  inform, may not lead.** Concretely: an answer's leading citations
+  are the codex's own (T1 by construction — leddom cites only its
+  pinned corpus); T3 evidence sources are reported in an
+  `informing_citations` bucket, never in `leading_citations`; and a
+  matter whose only evidence is T3 *and* whose codex produced no
+  citation is **refused with a named reason** (`no_trusted_basis`),
+  recorded as a refusal, not answered. The refusal is the point: the
+  estate lesson (a T3-only matter cannot carry a recommendation) is
+  machine-checked at the module boundary, the way the Space enforces
+  capability scope.
+* **ONE HOME for the answer (ADR-0029, again):** `answer` and
+  `deadlines` are thin adapters over `leddom.reason.consult` — the
+  same function the leddom PWA and the legal module call. The cases
+  module stores, tier-checks, and lists; it never reasons. A matter
+  without a resolvable codex pin gets a *named* gap (P3.01), never a
+  guess.
+* **Deadlines are first-class facts:** every matter carries deadline
+  rows; the codex's SOL-family oracles (sol_deadline, contract_sol,
+  ucc_filing_lapse, fha_deadline) computed from the matter's facts are
+  recorded as rows idempotently (by label/due/basis). 02's agenda
+  module is what alerts on such deadline facts — the two workstreams
+  meet there (M3.4).
+* **The decision is the HITL point:** the owner's call lands as a
+  provenanced ledger fact; re-decision is a new fact (the ledger
+  keeps both); the module never decides for the owner.
+* **Rollback** retracts cross-module effects per ADR-0020 D5
+  (tested with the watcher pattern).
+
+**Gate.** `tests/test_module_cases.py` (11: lifecycle, boundary
+tier-enforcement, named gaps, the single-consult-home answer, T3
+cannot lead, deadline idempotence, cross-module rollback,
+twin-store determinism) + bench **`e7.cases` 12/12** through the
+harness (the twin run is byte-identical). The estate workstream's
+memos become the first live matters against the running store — the
+migration is both the test and the demo.

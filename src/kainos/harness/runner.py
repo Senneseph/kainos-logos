@@ -55,6 +55,7 @@ if str(_REPO_ROOT) not in sys.path:
 from benchmarks.phi.bench import E3_5Experiment
 from benchmarks.topology.bench import E3_2Experiment
 from kainos.agenda.bench_agenda import E7_AgendaExperiment
+from kainos.cases.bench_cases import E7_CasesExperiment
 from kainos.devref.bench_devref import E7_DevrefExperiment
 from kainos.dnd.bench_dnd import E7_DndExperiment
 from kainos.exchange.bench import E3_3Experiment
@@ -211,6 +212,7 @@ REGISTRY: dict[str, Experiment] = {
     "e7.pazaak": E7_PazaakExperiment(),
     "e7.dnd": E7_DndExperiment(),
     "e7.agenda": E7_AgendaExperiment(),
+    "e7.cases": E7_CasesExperiment(),
     "e7.devref": E7_DevrefExperiment(),
     "e7.legal": E7_LegalExperiment(),
 }

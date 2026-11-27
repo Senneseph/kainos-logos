@@ -86,6 +86,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _corpus(args)
         if args.domain == "agenda":
             return _agenda(args)
+        if args.domain == "cases":
+            return _cases(args)
         if args.domain == "ir":
             return _ir_validate(args.file)
         if args.domain == "experiment":
@@ -270,6 +272,74 @@ def _agenda(args) -> int:
         return 2
     finally:
         store.close()
+
+
+def _cases(args) -> int:
+    """``kainos cases open|evidence|answer|deadlines|decision|question|deadline|report|matters`` (ADR-0033)."""
+    from kainos.cases import CasesModule
+    from kainos.module.base import CapabilityGap
+    from kainos.module.space import Space
+
+    space = Space()
+    m = CasesModule(db=args.db)
+    space.install(m)
+    board = space._seats["cases"].board
+
+    def call(cap: str, payload: dict) -> dict:
+        try:
+            return m.provide(cap, payload, board)[-1].context.data
+        except CapabilityGap as e:
+            raise CliError(str(e))
+
+    cmd = args.command
+    if cmd == "open":
+        data = call("open_matter", {
+            "title": args.title, "jurisdiction": args.jurisdiction,
+            "owner": args.owner, "question": args.question,
+            "as_of": args.as_of})
+    elif cmd == "evidence":
+        data = call("add_evidence", {
+            "matter": args.matter, "kind": args.kind,
+            "source": args.source, "quote": args.quote,
+            "note": args.note, "as_of": args.as_of})
+    elif cmd == "answer":
+        try:
+            facts = json.loads(args.facts)
+        except json.JSONDecodeError as e:
+            raise CliError(f"bad --facts JSON: {e}")
+        data = call("answer", {
+            "matter": args.matter, "facts": facts, "as_of": args.as_of})
+    elif cmd == "deadlines":
+        payload = {"matter": args.matter, "as_of": args.as_of}
+        if args.facts:
+            try:
+                payload["facts"] = json.loads(args.facts)
+            except json.JSONDecodeError as e:
+                raise CliError(f"bad --facts JSON: {e}")
+        data = call("deadlines", payload)
+    elif cmd == "decision":
+        data = call("decision", {
+            "matter": args.matter, "choice": args.choice,
+            "rationale": args.rationale, "as_of": args.as_of})
+    elif cmd == "question":
+        data = call("open_question", {
+            "matter": args.matter, "question": args.question,
+            "owner": args.owner, "due": args.due,
+            "as_of": args.as_of})
+    elif cmd == "deadline":
+        # a hand-recorded deadline fact (no codex consult)
+        m._store_handle().add_deadline(
+            args.matter, args.label, args.due, args.basis, args.as_of)
+        data = call("deadlines", {
+            "matter": args.matter, "as_of": args.as_of})
+    elif cmd == "report":
+        data = call("matter_report", {"matter": args.matter})
+    elif cmd == "matters":
+        data = call("matters", {})
+    else:  # pragma: no cover
+        raise CliError(f"unhandled cases command: {cmd!r}")
+    print(json.dumps(data, indent=1, sort_keys=True, default=str))
+    return 0
 
 
 def _stale_of(store: AgendaStore) -> set[str]:
@@ -466,6 +536,59 @@ def build_parser() -> argparse.ArgumentParser:
     pdl = dd_s.add_parser("list", help="list deadline facts")
     pdl.add_argument("--project", default=None)
     pdl.add_argument("--db", default="data/agenda.sqlite")
+
+    cs = domains.add_parser("cases", help="case matters: tiered evidence, codex answers, owner decisions (ADR-0033)")
+    c = cs.add_subparsers(dest="command", required=True)
+    copen = c.add_parser("open", help="open (or return) a matter")
+    copen.add_argument("--title", required=True)
+    copen.add_argument("--jurisdiction", required=True)
+    copen.add_argument("--owner", required=True)
+    copen.add_argument("--question", required=True)
+    copen.add_argument("--as-of", required=True, help="ISO date (the module keeps no wall clock)")
+    copen.add_argument("--db", default="data/cases.sqlite")
+    cev = c.add_parser("evidence", help="log evidence (kind determines tier: statute-span=T1, web-source=T2, model-note=T3)")
+    cev.add_argument("--matter", required=True)
+    cev.add_argument("--kind", required=True, choices=["statute-span", "web-source", "model-note"])
+    cev.add_argument("--source", required=True)
+    cev.add_argument("--quote", default=None)
+    cev.add_argument("--note", default=None)
+    cev.add_argument("--as-of", required=True)
+    cev.add_argument("--db", default="data/cases.sqlite")
+    cans = c.add_parser("answer", help="run the codex over the matter's facts (thin over leddom.reason.consult)")
+    cans.add_argument("--matter", required=True)
+    cans.add_argument("--facts", required=True, help="JSON list of {predicate, args}")
+    cans.add_argument("--as-of", required=True)
+    cans.add_argument("--db", default="data/cases.sqlite")
+    cdl = c.add_parser("deadlines", help="matter deadline rows + codex SOL oracles (idempotent)")
+    cdl.add_argument("--matter", required=True)
+    cdl.add_argument("--facts", default=None, help="JSON facts for the SOL oracles")
+    cdl.add_argument("--as-of", required=True)
+    cdl.add_argument("--db", default="data/cases.sqlite")
+    cdec = c.add_parser("decision", help="the owner's call, ledgered (the HITL point)")
+    cdec.add_argument("--matter", required=True)
+    cdec.add_argument("--choice", required=True)
+    cdec.add_argument("--rationale", default=None)
+    cdec.add_argument("--as-of", required=True)
+    cdec.add_argument("--db", default="data/cases.sqlite")
+    cq = c.add_parser("question", help="an open question with an owner + due state")
+    cq.add_argument("--matter", required=True)
+    cq.add_argument("--question", required=True)
+    cq.add_argument("--owner", required=True)
+    cq.add_argument("--due", default=None)
+    cq.add_argument("--as-of", required=True)
+    cq.add_argument("--db", default="data/cases.sqlite")
+    cadd = c.add_parser("deadline", help="record a deadline fact on a matter")
+    cadd.add_argument("--matter", required=True)
+    cadd.add_argument("--label", required=True)
+    cadd.add_argument("--due", required=True, help="ISO date")
+    cadd.add_argument("--basis", default=None)
+    cadd.add_argument("--as-of", required=True)
+    cadd.add_argument("--db", default="data/cases.sqlite")
+    crep = c.add_parser("report", help="full matter state + tier_check verdict")
+    crep.add_argument("--matter", required=True)
+    crep.add_argument("--db", default="data/cases.sqlite")
+    cml = c.add_parser("matters", help="list the ledger's matters")
+    cml.add_argument("--db", default="data/cases.sqlite")
 
     cp = domains.add_parser("corpus", help="white-matter corpus export (04-W0)")
     csub = cp.add_subparsers(dest="command", required=True)

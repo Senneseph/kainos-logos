@@ -207,6 +207,7 @@ def test_selected_all_phase_and_errors():
         "e6.26",
         "e6.27",
         "e7.agenda",
+        "e7.cases",
         "e7.devref",
         "e7.dnd",
         "e7.legal",
@@ -345,7 +346,7 @@ def test_module_main_name_and_all(tmp_path, capsys, monkeypatch):
     # must fail the run (gate contract), so --all exits 1.
     assert main(["--all", "--results-dir", str(tmp_path)]) == 1
     out = capsys.readouterr().out
-    assert "running 59 experiment(s)" in out
+    assert "running 60 experiment(s)" in out
     assert "PASS  e1.1: 1.0" in out
     assert "PASS  e1.2" in out
     assert "PASS  e1.3" in out
