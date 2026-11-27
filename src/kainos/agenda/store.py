@@ -14,8 +14,10 @@ Tables:
 
 from __future__ import annotations
 
+import functools
 import json
 import sqlite3
+import threading
 from datetime import UTC, datetime
 from typing import Any
 
@@ -71,11 +73,54 @@ CREATE TABLE IF NOT EXISTS sync (
   fingerprint TEXT NOT NULL,
   PRIMARY KEY (mirror, kind, local_id)
 );
+CREATE TABLE IF NOT EXISTS hitl_cards (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id TEXT NOT NULL,
+  what TEXT NOT NULL,
+  options TEXT NOT NULL, -- JSON list
+  context TEXT NOT NULL,
+  card_class TEXT NOT NULL,
+  key TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  decision TEXT,
+  decided_by TEXT,
+  created TEXT NOT NULL,
+  decided TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_hitl_open ON hitl_cards(project_id, status);
+CREATE TABLE IF NOT EXISTS activities (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id TEXT NOT NULL,
+  task_ref TEXT NOT NULL,
+  identity TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'running',
+  started REAL NOT NULL,
+  duration INTEGER NOT NULL,
+  alerted INTEGER NOT NULL DEFAULT 0,
+  window INTEGER NOT NULL DEFAULT 1,
+  how TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_act_status ON activities(status);
 """
 
 
 def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _write(fn):
+    """Serialize mutations. The store is shared across the service's
+    request threads and the tick thread (SQLite connection opened with
+    check_same_thread=False), so every write holds the store lock;
+    reads are left unguarded (WAL + short transactions keep them safe
+    against committed state)."""
+
+    @functools.wraps(fn)
+    def wrapper(self, *args, **kwargs):
+        with self._lock:
+            return fn(self, *args, **kwargs)
+
+    return wrapper
 
 
 def _canonical(d: dict[str, Any]) -> str:
@@ -86,15 +131,22 @@ class AgendaStore:
     """Durable board + ledger for the agenda module."""
 
     def __init__(self, path: str | None = None) -> None:
-        self._db = sqlite3.connect(":memory:" if path is None else path)
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(
+            ":memory:" if path is None else path, check_same_thread=False
+        )
         self._db.row_factory = sqlite3.Row
-        self._db.executescript(_DDL)
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA busy_timeout=5000")
+        with self._lock:
+            self._db.executescript(_DDL)
 
     def close(self) -> None:
         self._db.close()
 
     # ------------------------------------------------------------- projects
 
+    @_write
     def upsert_project(self, p: Project, source: str = "") -> str:
         """Insert or update a project; returns the event name emitted
         (``project_registered`` | ``project_updated`` | re-activation).
@@ -145,6 +197,7 @@ class AgendaStore:
             return {r["id"] for r in self._db.execute("SELECT id FROM projects WHERE stale = 0 AND source = ?", (source,)).fetchall()}
         return {r["id"] for r in self._db.execute("SELECT id FROM projects WHERE stale = 0").fetchall()}
 
+    @_write
     def mark_stale(self, seen_ids: set[str], source: str = "") -> list[str]:
         """Mark projects of ``source`` not in ``seen_ids`` as stale (never
         deleted); returns the newly-staled ids. ``source=''`` matches all.
@@ -166,6 +219,7 @@ class AgendaStore:
 
     # ---------------------------------------------------------------- tasks
 
+    @_write
     def upsert_task(
         self,
         project_id: str,
@@ -208,12 +262,14 @@ class AgendaStore:
         q += " ORDER BY id"
         return [dict(r) for r in self._db.execute(q, args).fetchall()]
 
+    @_write
     def set_task_kb(self, task_id: int, kb_id: int) -> None:
         self._db.execute("UPDATE tasks SET kb_id = ?, updated = ? WHERE id = ?", (kb_id, _now(), task_id))
         self._db.commit()
 
     # ------------------------------------------------------------ workflows
 
+    @_write
     def create_workflow(self, project_id: str, title: str, proposer: str) -> int:
         now = _now()
         cur = self._db.execute(
@@ -253,6 +309,7 @@ class AgendaStore:
             out.append(d)
         return out
 
+    @_write
     def update_workflow(
         self,
         wf_id: int,
@@ -290,6 +347,7 @@ class AgendaStore:
             (name, project_id, _canonical(detail), _now()),
         )
 
+    @_write
     def add_event(self, name: str, project_id: str, detail: dict[str, Any]) -> int:
         cur = self._db.execute(
             "INSERT INTO events (name, project_id, detail, at) VALUES (?, ?, ?, ?)",
@@ -324,6 +382,23 @@ class AgendaStore:
             for r in self._db.execute(q, args).fetchall()
         ]
 
+    def events_since(self, after_id: int, limit: int = 1000) -> list[AgendaEvent]:
+        """Events newer than ``after_id``, oldest first (the CardSync
+        cursor)."""
+        rows = self._db.execute(
+            "SELECT * FROM events WHERE id > ? ORDER BY id LIMIT ?", (after_id, limit)
+        ).fetchall()
+        return [
+            AgendaEvent(
+                id=r["id"],
+                name=r["name"],
+                project_id=r["project_id"],
+                detail=json.loads(r["detail"]),
+                at=r["at"],
+            )
+            for r in rows
+        ]
+
     # ------------------------------------------------------------------ sync
 
     def sync_get(self, mirror: str, kind: str, local_id: str) -> tuple[str, str] | None:
@@ -333,12 +408,121 @@ class AgendaStore:
         ).fetchone()
         return (row["remote_id"], row["fingerprint"]) if row else None
 
+    @_write
     def sync_put(self, mirror: str, kind: str, local_id: str, remote_id: str, fp: str) -> None:
         self._db.execute(
             "INSERT INTO sync (mirror, kind, local_id, remote_id, fingerprint) VALUES (?, ?, ?, ?, ?) "
             "ON CONFLICT(mirror, kind, local_id) DO UPDATE SET remote_id = excluded.remote_id, fingerprint = excluded.fingerprint",
             (mirror, kind, local_id, remote_id, fp),
         )
+        self._db.commit()
+
+    # ------------------------------------------------------------- HITL cards
+
+    @_write
+    def hitl_open(
+        self,
+        project_id: str,
+        what: str,
+        options: list[str],
+        context: str,
+        card_class: str,
+        key: str,
+    ) -> int:
+        cur = self._db.execute(
+            "INSERT INTO hitl_cards (project_id, what, options, context, card_class, key, status, created)"
+            " VALUES (?, ?, ?, ?, ?, ?, 'open', ?)",
+            (project_id, what, json.dumps(options, ensure_ascii=True), context, card_class, key, _now()),
+        )
+        self._db.commit()
+        assert cur.lastrowid is not None
+        return int(cur.lastrowid)
+
+    def hitl_get(self, card_id: int) -> dict[str, Any] | None:
+        row = self._db.execute("SELECT * FROM hitl_cards WHERE id = ?", (card_id,)).fetchone()
+        if row is None:
+            return None
+        d = dict(row)
+        d["options"] = json.loads(d["options"])
+        return d
+
+    @_write
+    def hitl_decide(self, card_id: int, decision: str, by: str) -> None:
+        self._db.execute(
+            "UPDATE hitl_cards SET status = 'decided', decision = ?, decided_by = ?, decided = ? WHERE id = ?",
+            (decision, by, _now(), card_id),
+        )
+        self._db.commit()
+
+    def hitl_cards(self, project_id: str | None = None, status: str | None = None) -> list[dict[str, Any]]:
+        q = "SELECT * FROM hitl_cards"
+        conds: list[str] = []
+        args: list[Any] = []
+        if project_id:
+            conds.append("project_id = ?")
+            args.append(project_id)
+        if status:
+            conds.append("status = ?")
+            args.append(status)
+        if conds:
+            q += " WHERE " + " AND ".join(conds)
+        q += " ORDER BY id"
+        out = []
+        for r in self._db.execute(q, args).fetchall():
+            d = dict(r)
+            d["options"] = json.loads(d["options"])
+            out.append(d)
+        return out
+
+    # ------------------------------------------------------------- activities
+
+    @_write
+    def activity_open(self, project_id: str, task_ref: str, identity: str, started: float, duration: int) -> int:
+        cur = self._db.execute(
+            "INSERT INTO activities (project_id, task_ref, identity, status, started, duration) VALUES (?, ?, ?, 'running', ?, ?)",
+            (project_id, task_ref, identity, started, duration),
+        )
+        self._db.commit()
+        assert cur.lastrowid is not None
+        return int(cur.lastrowid)
+
+    def activity_get(self, activity_id: int) -> dict[str, Any] | None:
+        row = self._db.execute("SELECT * FROM activities WHERE id = ?", (activity_id,)).fetchone()
+        return dict(row) if row else None
+
+    def activities(self, status: str | None = None) -> list[dict[str, Any]]:
+        q = "SELECT * FROM activities"
+        args: list[Any] = []
+        if status:
+            q += " WHERE status = ?"
+            args.append(status)
+        q += " ORDER BY id"
+        return [dict(r) for r in self._db.execute(q, args).fetchall()]
+
+    @_write
+    def activity_alert(self, activity_id: int) -> None:
+        self._db.execute("UPDATE activities SET alerted = 1 WHERE id = ?", (activity_id,))
+        self._db.commit()
+
+    @_write
+    def activity_extend(self, activity_id: int, now: float) -> None:
+        self._db.execute(
+            "UPDATE activities SET started = ?, alerted = 0, window = window + 1 WHERE id = ?",
+            (now, activity_id),
+        )
+        self._db.commit()
+
+    @_write
+    def activity_reschedule(self, activity_id: int, at: float) -> None:
+        self._db.execute(
+            "UPDATE activities SET started = ?, alerted = 0, window = window + 1 WHERE id = ?",
+            (at, activity_id),
+        )
+        self._db.commit()
+
+    @_write
+    def activity_close(self, activity_id: int, how: str) -> None:
+        self._db.execute("UPDATE activities SET status = 'closed', how = ? WHERE id = ?", (how, activity_id))
         self._db.commit()
 
 

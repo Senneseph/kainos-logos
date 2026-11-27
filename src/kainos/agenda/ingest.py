@@ -66,7 +66,7 @@ def _git(repo: Path, *args: str) -> str:
 
 def _read_manifest(dirpath: Path) -> dict[str, Any]:
     mf = dirpath / MANIFEST_FILE
-    if not mf.exists():
+    if not _safe_exists(mf):
         return {}
     try:
         data = json.loads(mf.read_text("utf-8"))
@@ -91,6 +91,24 @@ def _merge(m: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _safe_exists(p: Path) -> bool:
+    """A path that cannot be stat-ed (permission denied, vanished) simply
+    does not exist — scanning must never crash on a restricted dir."""
+    try:
+        return p.exists()
+    except OSError:
+        return False
+
+
+def _is_dir(p: Path) -> bool:
+    """is_dir() that also survives permission-denied (3.12 only swallows
+    ENOENT-class errors, not EACCES)."""
+    try:
+        return p.is_dir()
+    except OSError:
+        return False
+
+
 def _has_markdown(dirpath: Path) -> bool:
     """Bounded rglob that prunes junk dirs (a full rglob over .git is slow)."""
     stack = [dirpath]
@@ -111,7 +129,7 @@ def _has_markdown(dirpath: Path) -> bool:
 def _project_from_dir(dirpath: Path, parent_id: str, id_override: str | None = None) -> Project:
     mf = _read_manifest(dirpath)
     slug = id_override or mf.get("id") or _slug(dirpath.name)
-    is_repo = (dirpath / ".git").exists()
+    is_repo = _safe_exists(dirpath / ".git")
     base: dict[str, Any] = {
         "name": dirpath.name,
         "kind": "repo" if is_repo else ("note" if _has_markdown(dirpath) else "infra"),
@@ -151,25 +169,34 @@ def scan_local(root: Path) -> list[Project]:
         used[pid] = d
         return pid
 
-    for d in sorted(root.iterdir(), key=lambda p: p.name):
-        if not d.is_dir() or d.name.startswith(".") or d.name in SKIP_DIRS:
+    for d in _iterdirs(root):
+        if not _is_dir(d) or d.name.startswith(".") or d.name in SKIP_DIRS:
             continue
         base_slug = _manifest_id(d) or _slug(d.name)
         pid = claim(base_slug, d, "world")
         projects.append(_project_from_dir(d, parent_id="world", id_override=pid))
-        if (d / ".git").exists():
-            for sd in sorted(d.iterdir(), key=lambda p: p.name):
-                if sd.is_dir() and (sd / ".git").exists() and sd.name not in SKIP_DIRS:
+        if _safe_exists(d / ".git"):
+            for sd in _iterdirs(d):
+                if _is_dir(sd) and _safe_exists(sd / ".git") and sd.name not in SKIP_DIRS:
                     sslug = _manifest_id(sd) or _slug(sd.name)
                     sid = claim(sslug, sd, pid)
                     projects.append(_project_from_dir(sd, parent_id=pid, id_override=sid))
     return projects
 
 
+def _iterdirs(root: Path) -> list[Path]:
+    """Sorted immediate subdirectories; a dir that cannot be listed
+    (permission denied) yields nothing rather than crashing the scan."""
+    try:
+        return sorted(root.iterdir(), key=lambda p: p.name)
+    except OSError:
+        return []
+
+
 def _manifest_id(dirpath: Path) -> str | None:
     """The manifest's explicit id (owner intent), if present and valid."""
     mf = dirpath / MANIFEST_FILE
-    if not mf.exists():
+    if not _safe_exists(mf):
         return None
     try:
         data = json.loads(mf.read_text("utf-8"))

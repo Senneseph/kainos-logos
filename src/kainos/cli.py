@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -135,8 +136,19 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _agenda(args) -> int:
-    """``kainos agenda ingest|projects|events|mirror|migrate`` (02 spec)."""
+    """``kainos agenda ingest|projects|events|mirror|migrate|serve`` (02 spec)."""
     import os
+
+    if args.command == "serve":
+        # The service opens its own store (and a tick thread); hand off
+        # before the shared store below is opened.
+        from kainos.agenda.serve import main as _serve_main
+
+        argv = ["--db", args.db, "--port", str(args.port), "--kanboard", args.kanboard or ""]
+        token = args.kanboard_token or os.environ.get("KANBOARD_API_TOKEN", "")
+        if token:
+            argv += ["--kanboard-token", token]
+        return _serve_main(argv)
 
     store = AgendaStore(args.db)
     try:
@@ -403,6 +415,12 @@ def build_parser() -> argparse.ArgumentParser:
     ic.add_argument("--path", default=None)
     ic.add_argument("--command", default=None, dest="check_command", help="the command to test (dest renamed: --command would clobber the subcommand)")
     ic.add_argument("--db", default="data/agenda.sqlite")
+
+    psv = a.add_parser("serve", help="the agenda service: JSON API + PWA shell + alert tick loop")
+    psv.add_argument("--port", type=int, default=int(os.environ.get("AGENDA_PORT", "8095")))
+    psv.add_argument("--kanboard", default="", help="mirror open HITL cards here (blank = off)")
+    psv.add_argument("--kanboard-token", default=None, help="or env KANBOARD_API_TOKEN")
+    psv.add_argument("--db", default="data/agenda.sqlite")
 
     cp = domains.add_parser("corpus", help="white-matter corpus export (04-W0)")
     csub = cp.add_subparsers(dest="command", required=True)

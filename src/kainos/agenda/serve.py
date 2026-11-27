@@ -1,0 +1,237 @@
+"""The agenda service: ``kainos agenda serve`` (S1c).
+
+A small stdlib HTTP server that is the machine side of the HITL loop:
+
+- **JSON API** for the PWA: ``GET /api/projects`` ``GET /api/tasks``
+  ``GET /api/alerts`` (open HITL cards) ``GET /api/activities``
+  ``POST /api/alerts/<id>/decide`` ``POST /api/activities/start``.
+- **the tick loop**: a background thread ticks the ActivityEngine once a
+  second (real clock), so overrun cards fire exactly once and stay open
+  until decided.
+- **the PWA shell**: static files from ``agenda/web/`` (TypeScript,
+  built per ledger 07) — installable, service-worker cache for the
+  Pixi's idle-maximized profile (long poll interval, no websockets).
+- **optional Kanboard mirror**: open HITL cards become tasks on the
+  world board (reference ``hitl-<id>``) so the phone's cards are also on
+  the human board; decided cards close. Idempotent by reference.
+
+The server is deliberately small and dependency-free (stdlib only); it
+is Python *by architecture* (platform core, ledger 07 row "kainos-logos
+platform core"), while everything a human touches — the PWA — is
+TypeScript.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+from kainos.agenda.alerts import ActivityEngine, AlertEngine, CardSync
+from kainos.agenda.kanboard import KanboardClient, KanboardError
+from kainos.agenda.store import AgendaStore
+
+__all__ = ["build_handler", "serve"]
+
+WEB_DIR = Path(__file__).parent / "web" / "dist"
+
+
+def _mirror_hitl(store: AgendaStore, client: KanboardClient) -> None:
+    """Open cards -> world-board tasks (reference hitl-<id>); decided
+    cards close. Idempotent by reference."""
+    world = store.get_project("world")
+    if world is None:
+        return
+    try:
+        kb = client.get_project_by_name(world.name)
+    except KanboardError:
+        return
+    if kb is None:
+        return
+    kb_id = int(kb["id"])
+    for card in store.hitl_cards(status="open"):
+        ref = f"hitl-{card['id']}"
+        if client.get_task_by_reference(kb_id, ref) is None:
+            tid = client.create_task(
+                kb_id,
+                f"HITL: {card['what']}",
+                description=card["context"] + f"\noptions: {', '.join(card['options'])}",
+                reference=ref,
+            )
+            store.upsert_task("world", f"HITL: {card['what']}", reference=ref, source="module", kb_id=tid)
+    # close decided cards that are still open on the board
+    for card in store.hitl_cards(status="decided"):
+        t = client.get_task_by_reference(kb_id, f"hitl-{card['id']}")
+        if t and t.get("status") != 3:
+            client.close_task(int(t["id"]))
+
+
+def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEngine, kanboard: KanboardClient | None):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args: Any) -> None:  # quiet
+            pass
+
+        # ------------------------------------------------------------ json
+
+        def _json(self, code: int, obj: Any) -> None:
+            body = json.dumps(obj, ensure_ascii=True).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _body(self) -> dict[str, Any]:
+            n = int(self.headers.get("Content-Length") or 0)
+            if not n:
+                return {}
+            try:
+                return json.loads(self.rfile.read(n).decode("utf-8"))
+            except json.JSONDecodeError:
+                return {}
+
+        # ------------------------------------------------------------ GET
+
+        def do_GET(self) -> None:
+            p = self.path.split("?", 1)[0]
+            if p == "/api/projects":
+                self._json(200, [x.to_dict() for x in store.list_projects(include_stale=False)])
+                return
+            if p == "/api/tasks":
+                project = None
+                if "?" in self.path:
+                    for kv in self.path.split("?", 1)[1].split("&"):
+                        if kv.startswith("project="):
+                            project = kv.split("=", 1)[1]
+                self._json(200, store.list_tasks(project))
+                return
+            if p == "/api/alerts":
+                self._json(200, store.hitl_cards(status="open"))
+                return
+            if p == "/api/activities":
+                self._json(200, store.activities())
+                return
+            if p == "/api/health":
+                self._json(200, {"ok": True})
+                return
+            self._static(p)
+
+        def _static(self, p: str) -> None:
+            if p in ("", "/"):
+                p = "/index.html"
+            f = (WEB_DIR / p.lstrip("/")).resolve()
+            if WEB_DIR.resolve() not in f.parents and f != WEB_DIR.resolve():
+                self._json(404, {"error": "not found"})
+                return
+            if not f.is_file():
+                self._json(404, {"error": "not found"})
+                return
+            data = f.read_bytes()
+            ctype = {
+                ".html": "text/html",
+                ".js": "text/javascript",
+                ".css": "text/css",
+                ".webmanifest": "application/manifest+json",
+                ".svg": "image/svg+xml",
+                ".png": "image/png",
+                ".ico": "image/x-icon",
+            }.get(f.suffix, "application/octet-stream")
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            if f.suffix in (".js", ".html", ".css"):
+                self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(data)
+
+        # ----------------------------------------------------------- POST
+
+        def do_POST(self) -> None:
+            p = self.path.split("?", 1)[0]
+            if p.startswith("/api/alerts/") and p.endswith("/decide"):
+                try:
+                    cid = int(p.split("/")[3])
+                except (IndexError, ValueError):
+                    self._json(400, {"error": "bad card id"})
+                    return
+                b = self._body()
+                try:
+                    alerts.decide(cid, str(b.get("option", "")), str(b.get("by", "owner")))
+                    # activity cards route to the activity engine
+                    card = store.hitl_get(cid)
+                    if card and card["card_class"] == "activity_overrun":
+                        activity.resolve(cid, str(b.get("option", "")), str(b.get("by", "owner")))
+                    self._json(200, {"ok": True})
+                except Exception as e:  # noqa: BLE001 - a card error is a 4xx
+                    self._json(409, {"error": str(e)})
+                return
+            if p == "/api/activities/start":
+                b = self._body()
+                aid = activity.start(str(b.get("project", "")), str(b.get("task", "")), str(b.get("identity", "")))
+                self._json(200, {"activity": aid})
+                return
+            self._json(404, {"error": "not found"})
+
+    return Handler
+
+
+def serve(
+    db_path: str,
+    port: int = 8095,
+    kanboard_base: str | None = None,
+    kanboard_token: str | None = None,
+) -> ThreadingHTTPServer:
+    """Start the agenda service (blocking). Returns the server (the
+    caller may serve_forever or, in tests, shut it down)."""
+    store = AgendaStore(db_path)
+    alerts = AlertEngine(store, now=time.time)
+    activity = ActivityEngine(store, alerts, now=time.time)
+    cards = CardSync(store, alerts)
+    kb: KanboardClient | None = None
+    if kanboard_base and kanboard_token:
+        kb = KanboardClient(kanboard_base, kanboard_token)
+
+    def tick_loop() -> None:
+        while True:
+            try:
+                cards.sync()
+                activity.tick()
+                if kb is not None:
+                    _mirror_hitl(store, kb)
+            except Exception:  # noqa: BLE001 S110 - the loop must never die
+                pass
+            time.sleep(1.0)
+
+    threading.Thread(target=tick_loop, daemon=True).start()
+    handler = build_handler(store, alerts, activity, kb)
+    httpd = ThreadingHTTPServer(("0.0.0.0", port), handler)
+    return httpd
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import os
+
+    ap = argparse.ArgumentParser(prog="kainos agenda serve")
+    ap.add_argument("--db", default="data/agenda.sqlite")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("AGENDA_PORT", "8095")))
+    ap.add_argument("--kanboard", default=os.environ.get("AGENDA_KANBOARD", ""))
+    ap.add_argument("--kanboard-token", default=os.environ.get("KANBOARD_API_TOKEN", ""))
+    args = ap.parse_args(argv)
+    httpd = serve(args.db, args.port, args.kanboard or None, args.kanboard_token or None)
+    print(f"agenda service on :{args.port} (db {args.db}; kanboard {'on' if args.kanboard else 'off'})")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

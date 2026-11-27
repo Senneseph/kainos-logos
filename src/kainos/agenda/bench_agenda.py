@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from kainos.harness.runner import Result
 
 from kainos.agenda import AgendaStore, Project
+from kainos.agenda.alerts import ActivityEngine, AlertEngine, CardSync
 from kainos.agenda.identities import load_personas
 from kainos.agenda.model import IdentityScope
 from kainos.agenda.runner import (
@@ -323,7 +324,70 @@ def _run_narrative() -> tuple[AgendaStore, dict[str, Any]]:
             and bool(wf_final["detail"].get("narrative")),
             "goal closed: milestone approval needs its meeting; the narrator's narrative is ledgered",
         )
+
+        # ------------------------------------------------------------------
+        # alert classes (02 §6): every class fires exactly once, never twice
+        # ------------------------------------------------------------------
+        clock = [1000.0]  # mutable injected clock
+        alerts = AlertEngine(store, now=lambda: clock[0])
+        sync = CardSync(store, alerts)
+        opened = sync.sync()
+        by_class: dict[str, int] = {}
+        for c in store.hitl_cards():
+            by_class[c["card_class"]] = by_class.get(c["card_class"], 0) + 1
+        _check(
+            14,
+            len(opened) == 4 and by_class == {"proposal_approval": 1, "emergency_meeting": 1, "milestone_complete": 2},
+            "alert classes from the ledger: proposal_approval x1, emergency_meeting x1, milestone_complete x2 (per event) — the first sync reconciles",
+        )
+        assert sync.sync() == []
+        _check(
+            15,
+            by_class == {"proposal_approval": 1, "emergency_meeting": 1, "milestone_complete": 2}
+            and CardSync(store, alerts).sync() == [],
+            "the once rule: repeat syncs and a restarted CardSync never reopen a card (keyed existence in the ledger)",
+        )
+
+        activity = ActivityEngine(store, alerts, now=lambda: clock[0], duration=25)
+        activity.start("alpha", "wf-1-m1-001", "mr-meeseeks", at=1000.0)
+        clock[0] = 1024.0
+        early = activity.tick()
+        clock[0] = 1025.0
+        fired = activity.tick()
+        still = activity.tick()
+        _check(
+            16,
+            early == []
+            and len(fired) == 1
+            and still == []
+            and by_class_now(store, "activity_overrun") == 1,
+            "alert class activity_overrun: tick early -> none; at window end -> exactly one card; every later tick -> none",
+        )
+
+        far = sync.deadline_card("alpha", "ship the bench", due=100_000.0, now=1_000.0)
+        near = sync.deadline_card("alpha", "ship the bench", due=100_000.0, now=20_000.0)
+        repeat = sync.deadline_card("alpha", "ship the bench", due=100_000.0, now=50_000.0)
+        _check(
+            17,
+            far is None and near is not None and repeat is None and by_class_now(store, "deadline_at_risk") == 1,
+            "alert class deadline_at_risk: outside window -> none; inside -> exactly one card; repeat -> none",
+        )
+
+        _check(
+            18,
+            len(store.hitl_cards()) == 6
+            and by_class_now(store, "proposal_approval") == 1
+            and by_class_now(store, "emergency_meeting") == 1
+            and by_class_now(store, "milestone_complete") == 2
+            and by_class_now(store, "activity_overrun") == 1
+            and by_class_now(store, "deadline_at_risk") == 1,
+            "all five alert classes present, each exactly once (6 cards: the failure mode is a missed or doubled alert)",
+        )
         return store, {"wf": wf}
+
+
+def by_class_now(store: AgendaStore, card_class: str) -> int:
+    return sum(1 for c in store.hitl_cards() if c["card_class"] == card_class)
 
 
 def _ledger_sequence(store: AgendaStore) -> bytes:
@@ -357,6 +421,7 @@ def narrative() -> dict[str, Any]:
         "workflow": f"wf {summary.get('wf', '?')}: proposal -> meeting -> approved(Ziv) -> decomposed -> in_progress -> done",
         "identities": "mr-meeseeks (developer, src/+make): clean x2 + rogue (refused) + stale (caught)",
         "devref": "stale_reference + version_mismatch caught against the fixture pack",
+        "alerts": "5 classes x exactly-once: proposal_approval, emergency_meeting, milestone_complete(2), activity_overrun, deadline_at_risk",
         "ledger_bytes": len(seq1),
     }
 
@@ -378,12 +443,13 @@ class E7_AgendaExperiment:
         "decomposition-before-execution, approvals always named, Meeseeks "
         "summoned with a fresh deterministic context, out-of-scope calls "
         "ledgered and never executed, the devref contract catching stale "
-        "references and version drift against the pinned pack, and the whole "
-        "narrative twin-running byte-identical (ledger reconstruction, not "
-        "in-memory state)"
+        "references and version drift against the pinned pack, every alert "
+        "class firing exactly once (the failure mode is a missed or doubled "
+        "alert), and the whole narrative twin-running byte-identical (ledger "
+        "reconstruction, not in-memory state)"
     )
-    metric = "passed narrative checks (of 13)"
-    threshold = "== 13"
+    metric = "passed narrative checks (of 18)"
+    threshold = "== 18"
 
     def run(self) -> Result:
         from kainos.harness.paths import default_results_dir
@@ -419,7 +485,7 @@ class E7_AgendaExperiment:
         )
         return Result(
             name=self.name,
-            passed=passed == 13,
+            passed=passed == 18,
             value=float(passed),
             evidence=[ev_p],
             config={"commit": commit, "metric": self.metric, "threshold": self.threshold},
@@ -430,11 +496,11 @@ def main() -> int:
     run_checks()
     for n, ok, label in _RESULTS:
         mark = "PASS" if ok else "FAIL"
-        print(f"  [{n:2d}/13] {mark} - {label}")
+        print(f"  [{n:2d}/18] {mark} - {label}")
     passed = sum(1 for _, ok, _ in _RESULTS if ok)
-    if passed != 13:
-        print(f"\ne7.agenda FAILED: {passed}/13")
-    return 0 if passed == 13 else 1
+    if passed != 18:
+        print(f"\ne7.agenda FAILED: {passed}/18")
+    return 0 if passed == 18 else 1
 
 
 if __name__ == "__main__":
