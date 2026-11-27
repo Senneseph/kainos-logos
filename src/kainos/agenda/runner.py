@@ -30,11 +30,8 @@ with the pinned dependency).
 from __future__ import annotations
 
 import hashlib
-import json
-import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from kainos.agenda.identities import check_scope, ledger_violation
@@ -55,103 +52,14 @@ __all__ = [
 ]
 
 # ----------------------------------------------------------------- devref
+# The canonical reference checker lives in kainos.devref (S2.4); the
+# runner re-exports it for the identity contract (S1b).
 
-
-class PacksReader:
-    """Reads devcodex packs (plain JSON under ``data/packs/``). The
-    platform reads the store directly rather than shelling out —
-    deterministic, container-safe, testable."""
-
-    def __init__(self, data_dir: str | Path | None = None) -> None:
-        self.data_dir = Path(data_dir) if data_dir else Path.home() / "Projects/mod-kl/devcodex/data"
-
-    def _packs(self) -> dict[str, dict[str, Any]]:
-        d = self.data_dir / "packs"
-        if not d.is_dir():
-            return {}
-        out: dict[str, dict[str, Any]] = {}
-        for f in sorted(d.glob("*.json")):
-            try:
-                out[f.stem] = json.loads(f.read_text("utf-8"))
-            except (OSError, json.JSONDecodeError):
-                continue
-        return out
-
-    def packs(self) -> list[str]:
-        return sorted(self._packs())
-
-    def symbols(self, pack_id: str) -> set[str]:
-        p = self._packs().get(pack_id)
-        return {s.get("name", "") for s in (p or {}).get("symbols", []) if s.get("name")}
-
-    def deps(self, pack_id: str) -> list[dict[str, Any]]:
-        p = self._packs().get(pack_id)
-        return list((p or {}).get("deps", []))
-
-    def traps(self, pack_id: str) -> list[dict[str, Any]]:
-        p = self._packs().get(pack_id)
-        return list((p or {}).get("traps", []))
-
-
-@dataclass(frozen=True)
-class DevrefViolation:
-    vclass: str  # stale_reference | unresolved_reference | version_mismatch
-    name: str
-    detail: str = ""
-
-    def to_dict(self) -> dict[str, str]:
-        return {"class": self.vclass, "name": self.name, "detail": self.detail}
-
-
-_PY_KEYWORDS = frozenset(
-    ["False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"]
+from kainos.devref import (
+    DevrefViolation,
+    PacksReader,
+    check_devref,
 )
-_ALLOWLIST = frozenset(
-    ["abs", "all", "any", "bool", "bytes", "bytearray", "dict", "enumerate", "filter", "float", "format", "get", "getattr", "hasattr", "id", "input", "int", "isinstance", "len", "list", "map", "max", "min", "next", "object", "open", "ord", "print", "range", "repr", "set", "setattr", "slice", "sorted", "str", "sum", "tuple", "type", "zip", "ValueError", "KeyError", "TypeError", "RuntimeError", "Exception", "StopIteration", "NotImplementedError", "bytes", "bytearray", "dataclass", "field", "frozenmodel", "frozen", "dataclass_replace", "asdict", "fields", "replace", "is_instance", "kw_only", "match", "case", "NamedTuple", "Field", "default_factory", "InitVar", "KW_ONLY", "MISSING", "__init__", "__post_init__"]
-)
-_CALL_RE = re.compile(r"(?<![\w.])(?<!def )(?<!class )([A-Za-z_][A-Za-z0-9_]*)\s*\(")
-
-
-def check_devref(code: str, reader: PacksReader, pack_id: str) -> list[DevrefViolation]:
-    """Post-check an identity's output against a pinned pack.
-    Deterministic; sorted by (class, name)."""
-    out: list[DevrefViolation] = []
-    known = reader.symbols(pack_id)
-    # 1. stale_reference: the pin's trap set says this name moved
-    for t in reader.traps(pack_id):
-        if t.get("kind") != "symbol_rename":
-            continue
-        old = t.get("old", "")
-        if old and re.search(rf"(?<![\w.]){re.escape(old)}(?![\w])", code):
-            out.append(
-                DevrefViolation(
-                    "stale_reference",
-                    old,
-                    f"renamed to {t.get('new', '?')} at pin {t.get('to_sha', '')[:8]}",
-                )
-            )
-    # 2. unresolved_reference: call targets absent from the pinned symbol index
-    for name in sorted(set(_CALL_RE.findall(code))):
-        if name in known or name in _PY_KEYWORDS or name in _ALLOWLIST:
-            continue
-        out.append(DevrefViolation("unresolved_reference", name, "not in the pinned symbol index"))
-    # 3. version_mismatch: the output pins a version the pack does not
-    for dep in reader.deps(pack_id):
-        name = dep.get("name", "")
-        if not name:
-            continue
-        m = re.search(rf"{re.escape(name)}\s*(?:==|!=|~=|>=|<=|=|:)\s*[\"']?(\d[\w.+\-]*)", code)
-        if m and dep.get("pinned") and m.group(1) != dep.get("version"):
-            out.append(
-                DevrefViolation(
-                    "version_mismatch",
-                    name,
-                    f"output says {m.group(1)}, pack pins {dep.get('version')} ({dep.get('source', '')})",
-                )
-            )
-    out.sort(key=lambda v: (v.vclass, v.name))
-    return out
-
 
 # --------------------------------------------------------------- executor
 

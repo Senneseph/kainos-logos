@@ -1,0 +1,37 @@
+{
+  "config": {
+    "commit": "b48d9b5",
+    "dataset_hash": null,
+    "metric": "passed devref checks (fixture 12 + real pack 3 when mounted)",
+    "narrative": {
+      "checks_run": 15,
+      "cite": "5572d899dd56b354",
+      "fixture_checks": 12,
+      "llm_axis": "pending (needs the Model-A seam + approved spend \u2014 same blocker as e7.legalbattle)",
+      "real_pack_checks": 3,
+      "real_packs": [
+        "WebAX",
+        "WebAX-Template",
+        "WebAXD",
+        "WebAXDN",
+        "WebAXP",
+        "WebAXPDN",
+        "kainos-logos"
+      ],
+      "twin_payload_identical": true,
+      "violations_bytes": 100
+    },
+    "seed": 0,
+    "threshold": "== 15"
+  },
+  "evidence": [
+    "results/e7.devref.evidence.json"
+  ],
+  "hypothesis": "the pinned code-reference checker enforces the provenance rule machine-readable: clean pinned code passes, trap-set renames are stale_reference, unknown targets are unresolved_reference, version drift is version_mismatch, T1 citations re-derive from the verbatim source (a one-line drift breaks the span lock), symbols not in the pin cite nothing, and the whole narrative is deterministic and twin-runs byte-identical \u2014 plus, when the shelf is mounted, the real kainos-logos/WebAX packs verify the same way",
+  "metric": "passed devref checks (fixture 12 + real pack 3 when mounted)",
+  "name": "e7.devref",
+  "passed": true,
+  "skipped": false,
+  "threshold": "== checks_run",
+  "value": 15.0
+}

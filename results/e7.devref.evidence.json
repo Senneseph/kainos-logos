@@ -1,0 +1,96 @@
+{
+ "commit": "b48d9b5",
+ "checks": [
+  {
+   "n": 1,
+   "ok": true,
+   "label": "clean code against the pin: zero violations"
+  },
+  {
+   "n": 2,
+   "ok": true,
+   "label": "trap-set rename flagged stale_reference \u2014 exactly once, named"
+  },
+  {
+   "n": 3,
+   "ok": true,
+   "label": "unknown call target flagged unresolved_reference"
+  },
+  {
+   "n": 4,
+   "ok": true,
+   "label": "no false positives: builtins / keywords / comprehensions"
+  },
+  {
+   "n": 5,
+   "ok": true,
+   "label": "version the pin does not pin: version_mismatch, naming the pin"
+  },
+  {
+   "n": 6,
+   "ok": true,
+   "label": "version matching the pin: clean"
+  },
+  {
+   "n": 7,
+   "ok": true,
+   "label": "cite_symbol: the full T1 citation (pack, hash, file, span, signature)"
+  },
+  {
+   "n": 8,
+   "ok": true,
+   "label": "span hash re-derives from the verbatim source at the pin"
+  },
+  {
+   "n": 9,
+   "ok": true,
+   "label": "one-line drift is detected: the pin either holds or it moved"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "label": "a symbol not in the pin cites nothing (T3 by rule)"
+  },
+  {
+   "n": 11,
+   "ok": true,
+   "label": "deterministic: identical output, sorted, twice"
+  },
+  {
+   "n": 12,
+   "ok": true,
+   "label": "twin-run: two fresh narratives -> byte-identical violation payloads"
+  },
+  {
+   "n": 13,
+   "ok": true,
+   "label": "real pack: kainos-logos verifies against its own walk (re-checkable, not trusted)"
+  },
+  {
+   "n": 14,
+   "ok": true,
+   "label": "real pack: WebAX trap set \u2014 every rename the pin knows about is caught"
+  },
+  {
+   "n": 15,
+   "ok": true,
+   "label": "real pack: a WebAX symbol's T1 citation re-derives (span lock holds at the checkout)"
+  }
+ ],
+ "fixture_checks": 12,
+ "real_pack_checks": 3,
+ "cite": "5572d899dd56b354",
+ "violations_bytes": 100,
+ "real_packs": [
+  "WebAX",
+  "WebAX-Template",
+  "WebAXD",
+  "WebAXDN",
+  "WebAXP",
+  "WebAXPDN",
+  "kainos-logos"
+ ],
+ "twin_payload_identical": true,
+ "checks_run": 15,
+ "llm_axis": "pending (needs the Model-A seam + approved spend \u2014 same blocker as e7.legalbattle)"
+}
