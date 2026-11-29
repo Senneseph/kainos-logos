@@ -183,6 +183,15 @@ class AgendaStore:
             self._db.commit()
             return "project_registered"
         if row["fingerprint"] == fp:
+            # Fingerprint unchanged (no scan noise, no event — the
+            # idempotency contract) — but the data may still have drifted:
+            # a manifest-only edit (goals/constraints/identities) does not
+            # change the scan-relevant fingerprint. Converge the data
+            # silently; the ledger stays quiet.
+            new = _canonical(p.to_dict())
+            if new != row["data"]:
+                self._db.execute("UPDATE projects SET data = ? WHERE id = ?", (new, p.id))
+                self._db.commit()
             return ""
         self._db.execute(
             "UPDATE projects SET data = ?, fingerprint = ? WHERE id = ?", (_canonical(p.to_dict()), fp, p.id)

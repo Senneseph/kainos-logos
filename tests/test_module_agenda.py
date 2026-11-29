@@ -226,6 +226,31 @@ def test_ingest_idempotent_then_drift(tmp_path: Path) -> None:
     assert evs.count("project_updated") == 0
 
 
+def test_manifest_only_drift_converges_data_without_event(tmp_path: Path) -> None:
+    # A manifest-only edit (goals/constraints) does not change the
+    # scan-relevant fingerprint: the data must converge, but the ledger
+    # stays quiet (no event — the idempotency contract is about events).
+    _make_tree(tmp_path)
+    store = AgendaStore()
+    ingest_local(store, tmp_path)
+    m = tmp_path / "alpha" / ".kainos"
+    m.mkdir()
+    m.joinpath("agenda.json").write_text(
+        json.dumps({"id": "alpha", "name": "alpha", "kind": "repo",
+                    "path": str(tmp_path / "alpha"),
+                    "goals": ["g1"], "constraints": ["c1"]}),
+        encoding="utf-8")
+    c = ingest_local(store, tmp_path)
+    assert c == {"registered": 0, "updated": 0, "staled": 0, "unchanged": 5}
+    evs = [e.name for e in store.events(limit=50)]
+    assert evs.count("project_updated") == 0
+    # but the data converged: the manifest facts are live
+    p = store.get_project("alpha")
+    assert p is not None
+    assert p.goals == ("g1",)
+    assert p.constraints == ("c1",)
+
+
 def test_head_drift_emits_updated_with_fields(tmp_path: Path) -> None:
     _make_tree(tmp_path)
     store = AgendaStore()
