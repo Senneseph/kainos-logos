@@ -401,12 +401,27 @@ class AgendaStore:
             for r in self._db.execute(q, args).fetchall()
         ]
 
-    def events_since(self, after_id: int, limit: int = 1000) -> list[AgendaEvent]:
+    def events_since(
+        self,
+        after_id: int,
+        limit: int = 1000,
+        project_id: str | None = None,
+        name: str | None = None,
+    ) -> list[AgendaEvent]:
         """Events newer than ``after_id``, oldest first (the CardSync
-        cursor)."""
-        rows = self._db.execute(
-            "SELECT * FROM events WHERE id > ? ORDER BY id LIMIT ?", (after_id, limit)
-        ).fetchall()
+        cursor / the ``/api/events`` stream). Optional project/name
+        filters for scoped streams."""
+        q = "SELECT * FROM events WHERE id > ?"
+        args: list[Any] = [after_id]
+        if project_id:
+            q += " AND project_id = ?"
+            args.append(project_id)
+        if name:
+            q += " AND name = ?"
+            args.append(name)
+        q += " ORDER BY id LIMIT ?"
+        args.append(limit)
+        rows = self._db.execute(q, args).fetchall()
         return [
             AgendaEvent(
                 id=r["id"],

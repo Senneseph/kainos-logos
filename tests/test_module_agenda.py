@@ -439,3 +439,93 @@ def test_store_persists_across_reopen(tmp_path: Path) -> None:
     assert len(reopened.list_tasks("alpha")) == 1
     assert len(reopened.events(limit=10)) == 1  # the project_registered ledger row
     reopened.close()
+
+
+# ------------------------------------------------- the api/1 protocol surface
+
+
+def test_events_since_filters(tmp_path: Path) -> None:
+    _make_tree(tmp_path)
+    store = AgendaStore()
+    ingest_local(store, tmp_path)
+    all_ev = store.events_since(0, limit=1000)
+    ids = [e.id for e in all_ev]
+    assert ids == sorted(ids) and len(set(ids)) == len(ids)  # ascending, no dupes
+    mid = ids[len(ids) // 2]
+    tail = store.events_since(mid, limit=1000)
+    assert [e.id for e in tail] == [i for i in ids if i > mid]  # cursor = tail
+    proj = all_ev[0].project_id
+    assert store.events_since(0, limit=1000, project_id=proj)
+    assert all(e.project_id == proj for e in store.events_since(0, limit=1000, project_id=proj))
+    assert all(e.name == "project_registered"
+               for e in store.events_since(0, limit=1000, name="project_registered"))
+
+
+def _free_port() -> int:
+    import socket
+
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def test_events_stream_and_protocol_over_http(tmp_path: Path) -> None:
+    import threading
+    import urllib.error
+    import urllib.request
+
+    from kainos.agenda.serve import serve
+
+    dbfile = str(tmp_path / "agenda.sqlite")
+    seed = AgendaStore(dbfile)
+    ingest_local(seed, tmp_path)
+    seed.close()
+    port = _free_port()
+    httpd = serve(dbfile, port=port)
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/protocol") as r:
+            proto = json.load(r)
+        assert proto["api"] == "kainos/agenda/api/1"
+        assert proto["version"] == 1
+        assert "GET /api/events" in proto["endpoints"]
+
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/events?since=0") as r:
+            full = json.load(r)
+        evs = full["events"]
+        assert evs and full["count"] == len(evs)
+        assert [e["id"] for e in evs] == sorted(e["id"] for e in evs)  # ascending
+        assert full["last"] == evs[-1]["id"]
+        assert full["since"] == 0
+        for e in evs:  # the wire shape
+            assert set(e) == {"id", "name", "project_id", "detail", "at"}
+
+        # cursor: since=last -> caught up (empty, last echoes)
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/events?since={full['last']}") as r:
+            caught = json.load(r)
+        assert caught["count"] == 0 and caught["last"] == full["last"]
+
+        # paging: limit=1 walks the whole ledger exactly once
+        cursor, seen = 0, []
+        while len(seen) <= full["count"]:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/events?since={cursor}&limit=1") as r:
+                page = json.load(r)
+            if page["count"] == 0:
+                break
+            seen.extend(e["id"] for e in page["events"])
+            cursor = page["last"]
+        assert seen == [e["id"] for e in evs]  # completeness: every event, once, in order
+
+        # a bad cursor is a named 400, never a crash
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/api/events?since=abc")
+            raise AssertionError("expected 400")
+        except urllib.error.HTTPError as e:
+            assert e.code == 400
+            assert "error" in json.load(e)
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

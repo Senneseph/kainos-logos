@@ -2,9 +2,12 @@
 
 A small stdlib HTTP server that is the machine side of the HITL loop:
 
-- **JSON API** for the PWA: ``GET /api/projects`` ``GET /api/tasks``
-  ``GET /api/alerts`` (open HITL cards) ``GET /api/activities``
-  ``POST /api/alerts/<id>/decide`` ``POST /api/activities/start``.
+- **JSON API** for every client — the PWA, 3rd-party projectors, live
+  monitors (``GET /api/projects`` ``GET /api/tasks`` ``GET /api/alerts``
+  (open HITL cards) ``GET /api/activities`` ``GET /api/dayplan``
+  ``GET /api/events`` (the ledger stream) ``GET /api/protocol`` (the
+  ``kainos/agenda/api/1`` document) ``POST /api/alerts/<id>/decide``
+  ``POST /api/activities/start``).
 - **the tick loop**: a background thread ticks the ActivityEngine once a
   second (real clock), so overrun cards fire exactly once and stay open
   until decided.
@@ -29,6 +32,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
 
 from kainos.agenda.alerts import (
     ActivityEngine,
@@ -43,6 +47,48 @@ from kainos.agenda.store import AgendaStore
 __all__ = ["build_handler", "serve"]
 
 WEB_DIR = Path(__file__).parent / "web" / "dist"
+
+#: The ``kainos/agenda/api/1`` document, served at ``GET /api/protocol``.
+#: The spec of record is ``specs/agenda_api/1.md`` — keep the two in sync.
+PROTOCOL: dict[str, Any] = {
+    "api": "kainos/agenda/api/1",
+    "version": 1,
+    "description": (
+        "The kainos Agenda protocol. Every consumer — the built-in PWA, "
+        "the Kanboard mirror, third-party projectors, and live monitors "
+        "(the Pixi endpoint line) — is the same client of the same "
+        "protocol; no privileged UI exists. The append-only event ledger "
+        "is the source of truth; everything else is a view."
+    ),
+    "endpoints": {
+        "GET /api/protocol": "this document",
+        "GET /api/projects": "the world tree (non-stale projects, manifest facts merged)",
+        "GET /api/tasks?project=<id>": "task rows (all projects or one)",
+        "GET /api/alerts": "open HITL cards (the human's queue)",
+        "POST /api/alerts/<id>/decide": "decide a card {option, by}",
+        "GET /api/activities": "in-flight activities",
+        "POST /api/activities/start": "start an activity {project, task, identity}",
+        "GET /api/dayplan?project=<id>": "the deterministic day plan (fingerprinted)",
+        "GET /api/events": "the append-only ledger stream (the sync primitive)",
+        "GET /api/health": "liveness",
+    },
+    "stream": {
+        "endpoint": "GET /api/events?since=<id>&project=<id>&name=<name>&limit=<n>",
+        "cursor": "since: event id, integer; 0 = the full ledger",
+        "ordering": "ascending by id; ids are monotonically increasing with no gaps (append-only — no deletes, no rewrites)",
+        "polling": "a client polls with since=last_seen_id and advances its cursor to the response's last; when count == limit, another page follows (poll again with since=last)",
+        "filters": "optional project=<project-id>, name=<event-name>, limit (default 200, max 1000)",
+        "response": "{since, count, events: [{id, name, project_id, detail, at}], last}",
+        "transport": (
+            "v1 is plain HTTP polling (proxy-friendly; sized for the Pixi's "
+            "idle-maximized Wi-Fi profile). A streaming transport (SSE/WebSocket) "
+            "MAY be added later provided it preserves since-id ordering and "
+            "completeness; clients must not depend on transport-specific behavior."
+        ),
+    },
+    "errors": "non-2xx responses are JSON {error: <message>}",
+    "versioning": "a breaking change bumps the version (kainos/agenda/api/2); new event names and new fields are non-breaking",
+}
 
 
 def _mirror_hitl(store: AgendaStore, client: KanboardClient) -> None:
@@ -146,6 +192,36 @@ def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEng
                 return
             if p == "/api/health":
                 self._json(200, {"ok": True})
+                return
+            if p == "/api/protocol":
+                self._json(200, PROTOCOL)
+                return
+            if p == "/api/events":
+                qs = parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+                try:
+                    since = int((qs.get("since") or ["0"])[0])
+                    limit = min(max(int((qs.get("limit") or ["200"])[0]), 1), 1000)
+                except ValueError:
+                    self._json(400, {"error": "since and limit must be integers"})
+                    return
+                evs = store.events_since(
+                    since,
+                    limit=limit,
+                    project_id=(qs.get("project") or [""])[0] or None,
+                    name=(qs.get("name") or [""])[0] or None,
+                )
+                self._json(
+                    200,
+                    {
+                        "since": since,
+                        "count": len(evs),
+                        "events": [
+                            {"id": e.id, "name": e.name, "project_id": e.project_id, "detail": e.detail, "at": e.at}
+                            for e in evs
+                        ],
+                        "last": evs[-1].id if evs else since,
+                    },
+                )
                 return
             self._static(p)
 
