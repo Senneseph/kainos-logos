@@ -5,7 +5,8 @@ A small stdlib HTTP server that is the machine side of the HITL loop:
 - **JSON API** for every client — the PWA, 3rd-party projectors, live
   monitors (``GET /api/projects`` ``GET /api/tasks`` ``GET /api/alerts``
   (open HITL cards) ``GET /api/activities`` ``GET /api/dayplan``
-  ``GET /api/events`` (the ledger stream) ``GET /api/protocol`` (the
+  ``GET /api/cr`` + ``POST /api/cr[/\u003cid\u003e/\u003caction\u003e]`` (inter-project
+  change requests) ``GET /api/events`` (the ledger stream) ``GET /api/protocol`` (the
   ``kainos/agenda/api/1`` document) ``POST /api/alerts/<id>/decide``
   ``POST /api/activities/start``).
 - **the tick loop**: a background thread ticks the ActivityEngine once a
@@ -40,6 +41,16 @@ from kainos.agenda.alerts import (
     CardSync,
     deadline_risk_sync,
 )
+from kainos.agenda.change_requests import InvalidTransition as CrInvalidTransition
+from kainos.agenda.change_requests import (
+    acknowledge as cr_acknowledge,
+    decide as cr_decide,
+    escalate as cr_escalate,
+    file as cr_file,
+    get as cr_get,
+    list_requests as cr_list,
+    resolve as cr_resolve,
+)
 from kainos.agenda.dayplan import plan_day
 from kainos.agenda.kanboard import KanboardClient, KanboardError
 from kainos.agenda.store import AgendaStore
@@ -69,6 +80,13 @@ PROTOCOL: dict[str, Any] = {
         "GET /api/activities": "in-flight activities",
         "POST /api/activities/start": "start an activity {project, task, identity}",
         "GET /api/dayplan?project=<id>": "the deterministic day plan (fingerprinted)",
+        "GET /api/cr?state=&project=": "inter-project change requests (FOSS-style negotiation)",
+        "GET /api/cr/<id>": "one change request",
+        "POST /api/cr": "file a change request {from_project, to_project, subject, body, refs}",
+        "POST /api/cr/<id>/ack": "recipient acknowledges {by}",
+        "POST /api/cr/<id>/decide": "recipient decides {decision: accepted|rejected|deferred, note, by}",
+        "POST /api/cr/<id>/resolve": "close an accepted request {ref, by}",
+        "POST /api/cr/<id>/escalate": "escalate to the owner seat {reason, by} (opens a HITL card)",
         "GET /api/events": "the append-only ledger stream (the sync primitive)",
         "GET /api/health": "liveness",
     },
@@ -196,6 +214,34 @@ def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEng
             if p == "/api/protocol":
                 self._json(200, PROTOCOL)
                 return
+            if p == "/api/cr":
+                qs = parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+                self._json(
+                    200,
+                    cr_list(
+                        store,
+                        state=(qs.get("state") or [""])[0] or None,
+                        project=(qs.get("project") or [""])[0] or None,
+                    ),
+                )
+                return
+            if p.startswith("/api/cr/"):
+                parts = p.split("/")
+                # /api/cr/<id> (GET fetch only; actions are POST)
+                try:
+                    cr_id = int(parts[3])
+                except (IndexError, ValueError):
+                    self._json(400, {"error": "bad change-request id"})
+                    return
+                if len(parts) > 4:
+                    self._json(404, {"error": "not found"})
+                    return
+                cr = cr_get(store, cr_id)
+                if cr is None:
+                    self._json(404, {"error": f"no change request {cr_id}"})
+                    return
+                self._json(200, cr)
+                return
             if p == "/api/events":
                 qs = parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
                 try:
@@ -257,6 +303,49 @@ def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEng
 
         def do_POST(self) -> None:
             p = self.path.split("?", 1)[0]
+            if p == "/api/cr":
+                b = self._body()
+                try:
+                    cr_id = cr_file(
+                        store,
+                        str(b.get("from_project", "")),
+                        str(b.get("to_project", "")),
+                        str(b.get("subject", "")),
+                        str(b.get("body", "")),
+                        [str(r) for r in (b.get("refs") or [])],
+                    )
+                    self._json(201, {"ok": True, "cr": cr_get(store, cr_id)})
+                except CrInvalidTransition as e:
+                    self._json(409, {"error": str(e)})
+                return
+            if p.startswith("/api/cr/"):
+                parts = p.split("/")
+                # /api/cr/<id>/<action> (POST actions)
+                try:
+                    cr_id = int(parts[3])
+                except (IndexError, ValueError):
+                    self._json(400, {"error": "bad change-request id"})
+                    return
+                action = parts[4] if len(parts) > 4 else ""
+                b = self._body()
+                try:
+                    if action == "ack":
+                        cr_acknowledge(store, cr_id, str(b.get("by", "")))
+                    elif action == "decide":
+                        cr_decide(
+                            store, cr_id, str(b.get("decision", "")), str(b.get("note", "")), str(b.get("by", ""))
+                        )
+                    elif action == "resolve":
+                        cr_resolve(store, cr_id, str(b.get("ref", "")), str(b.get("by", "")))
+                    elif action == "escalate":
+                        cr_escalate(store, cr_id, str(b.get("reason", "")), str(b.get("by", "")), alerts.open_card)
+                    else:
+                        self._json(404, {"error": "not found"})
+                        return
+                    self._json(200, {"ok": True, "cr": cr_get(store, cr_id)})
+                except CrInvalidTransition as e:
+                    self._json(409, {"error": str(e)})
+                return
             if p.startswith("/api/alerts/") and p.endswith("/decide"):
                 try:
                     cid = int(p.split("/")[3])

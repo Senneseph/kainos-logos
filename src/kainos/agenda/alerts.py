@@ -47,6 +47,7 @@ ALERT_CLASSES = (
     "activity_overrun",
     "milestone_complete",
     "deadline_at_risk",
+    "cr_escalation",  # an escalated inter-project change request (02 §4)
 )
 
 POMODORO_SECONDS = 25 * 60
@@ -113,6 +114,18 @@ class AlertEngine:
             raise AlertError(f"option {option!r} not on the card")
         if not by:
             raise AlertError("a decision names its decider")
+        # escalation cards decide their change request first (the request
+        # is the primary fact; the card is its queue entry). Propagation
+        # runs here — the single choke point for card decisions — so every
+        # surface (HTTP, future CLI) gets the same behavior.
+        if card["card_class"] == "cr_escalation":
+            import re as _re
+
+            m = _re.match(r"cr-(\d+)$", card["key"])
+            if m:
+                from kainos.agenda.change_requests import owner_decided as _cr_owner_decided
+
+                _cr_owner_decided(self._store, int(m.group(1)), option, by)
         self._store.hitl_decide(card_id, option, by)
         self._store.add_event(
             "hitl_card_decided",

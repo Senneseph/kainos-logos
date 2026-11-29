@@ -65,6 +65,22 @@ CREATE TABLE IF NOT EXISTS workflows (
   updated TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_wf_project ON workflows(project_id, stage);
+CREATE TABLE IF NOT EXISTS change_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_project TEXT NOT NULL,
+  to_project TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL DEFAULT '',
+  refs TEXT NOT NULL DEFAULT '[]',
+  state TEXT NOT NULL DEFAULT 'filed',
+  created TEXT NOT NULL,
+  updated TEXT NOT NULL,
+  decided_by TEXT,
+  decision_note TEXT,
+  resolution_ref TEXT,
+  hitl_card_id INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_cr_state ON change_requests(state);
 CREATE TABLE IF NOT EXISTS sync (
   mirror TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -353,6 +369,72 @@ class AgendaStore:
     def get_task_by_reference(self, reference: str) -> dict[str, Any] | None:
         row = self._db.execute("SELECT * FROM tasks WHERE reference = ?", (reference,)).fetchone()
         return dict(row) if row else None
+
+    # ------------------------------------------------- change requests
+
+    @_write
+    def add_change_request(
+        self,
+        from_project: str,
+        to_project: str,
+        subject: str,
+        body: str = "",
+        refs: list[str] | tuple[str, ...] = (),
+    ) -> int:
+        cur = self._db.execute(
+            "INSERT INTO change_requests (from_project, to_project, subject, body, refs,"
+            " state, created, updated) VALUES (?, ?, ?, ?, ?, 'filed', ?, ?)",
+            (from_project, to_project, subject, body, _canonical(list(refs)), _now(), _now()),
+        )
+        self._db.commit()
+        assert cur.lastrowid is not None
+        return int(cur.lastrowid)
+
+    def get_change_request(self, cr_id: int) -> dict[str, Any] | None:
+        row = self._db.execute("SELECT * FROM change_requests WHERE id = ?", (cr_id,)).fetchone()
+        if row is None:
+            return None
+        d = dict(row)
+        d["refs"] = json.loads(d["refs"])
+        return d
+
+    def list_change_requests(self, state: str | None = None, project: str | None = None) -> list[dict[str, Any]]:
+        q = "SELECT * FROM change_requests"
+        conds: list[str] = []
+        args: list[Any] = []
+        if state:
+            conds.append("state = ?")
+            args.append(state)
+        if project:
+            conds.append("(from_project = ? OR to_project = ?)")
+            args += [project, project]
+        if conds:
+            q += " WHERE " + " AND ".join(conds)
+        q += " ORDER BY id"
+        out = []
+        for r in self._db.execute(q, args).fetchall():
+            d = dict(r)
+            d["refs"] = json.loads(d["refs"])
+            out.append(d)
+        return out
+
+    @_write
+    def set_change_request(
+        self,
+        cr_id: int,
+        state: str | None = None,
+        decided_by: str | None = None,
+        decision_note: str | None = None,
+        resolution_ref: str | None = None,
+        hitl_card_id: int | None = None,
+    ) -> None:
+        self._db.execute(
+            "UPDATE change_requests SET state = COALESCE(?, state), decided_by = COALESCE(?, decided_by),"
+            " decision_note = COALESCE(?, decision_note), resolution_ref = COALESCE(?, resolution_ref),"
+            " hitl_card_id = COALESCE(?, hitl_card_id), updated = ? WHERE id = ?",
+            (state, decided_by, decision_note, resolution_ref, hitl_card_id, _now(), cr_id),
+        )
+        self._db.commit()
 
     def _next_task_no(self, project_id: str) -> int:
         row = self._db.execute("SELECT COUNT(*) AS n FROM tasks WHERE project_id = ?", (project_id,)).fetchone()

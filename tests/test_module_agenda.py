@@ -529,3 +529,187 @@ def test_events_stream_and_protocol_over_http(tmp_path: Path) -> None:
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+# ------------------------------------------------ change requests (FOSS-style)
+
+
+def _open_card(store):
+    """A stand-in for AlertEngine.open_card: real cards in the store."""
+    from kainos.agenda.alerts import AlertEngine
+
+    engine = AlertEngine(store)
+
+    def open_card(project_id, what, options, context, card_class, key):
+        return engine.open_card(project_id, what, options, context, card_class, key)
+
+    return open_card
+
+
+def test_cr_state_machine(tmp_path: Path) -> None:
+    from kainos.agenda.change_requests import (
+        InvalidTransition,
+        acknowledge,
+        decide,
+        escalate,
+        file,
+        get,
+        owner_decided,
+        resolve,
+    )
+
+    store = AgendaStore()
+    opens: list[Any] = []
+
+    def fake_open(*a: Any, **k: Any) -> int:
+        opens.append((a, k))
+        return 77
+
+    cr = file(store, "mgmt", "webax", "expose the registry over /v1", body="why", refs=["webaxd"])
+    assert get(store, cr)["state"] == "filed"
+    # invariants: no self-requests, no boundary-less requests, named everything
+    for bad in (
+        lambda: file(store, "webax", "webax", "self"),
+        lambda: file(store, "a", "", "no target"),
+        lambda: file(store, "a", "b", ""),
+    ):
+        try:
+            bad()
+            raise AssertionError("expected InvalidTransition")
+        except InvalidTransition:
+            pass
+    # no decision before acknowledgement
+    for bad in (
+        lambda: decide(store, cr, "accepted", by="x"),
+        lambda: resolve(store, cr, ref="abc", by="x"),
+        lambda: acknowledge(store, cr, ""),
+    ):
+        try:
+            bad()
+            raise AssertionError("expected InvalidTransition")
+        except InvalidTransition:
+            pass
+    acknowledge(store, cr, by="mr-meeseeks")
+    assert get(store, cr)["state"] == "acknowledged"
+    # the happy path: accept -> resolve (a resolution names its change)
+    decide(store, cr, "accepted", note="in scope", by="mr-meeseeks")
+    try:
+        resolve(store, cr, ref="", by="x")
+        raise AssertionError("expected InvalidTransition")
+    except InvalidTransition:
+        pass
+    resolve(store, cr, ref="webax@abc123", by="mr-meeseeks")
+    assert get(store, cr)["state"] == "resolved"
+    assert get(store, cr)["resolution_ref"] == "webax@abc123"
+    # terminal: nothing moves a resolved request
+    try:
+        decide(store, cr, "rejected", by="x")
+        raise AssertionError("expected InvalidTransition")
+    except InvalidTransition:
+        pass
+    # the escalation path: a request the recipient cannot decide on its standing
+    cr2 = file(store, "webax", "mgmt", "priority field on acquire()")
+    escalate(store, cr2, reason="outside standing permissions", by="mr-meeseeks", open_card=fake_open)
+    assert get(store, cr2)["state"] == "escalated"
+    assert get(store, cr2)["hitl_card_id"] == 77
+    assert opens and opens[0][0][5] == "cr-2"  # the once-rule key
+    # the owner's card decision decides the request
+    owner_decided(store, cr2, "deferred", by="owner")
+    assert get(store, cr2)["state"] == "deferred"
+    assert get(store, cr2)["decided_by"] == "owner"
+    # ledger: the whole negotiation is inspectable
+    names = [e.name for e in store.events(limit=50)]
+    for wanted in ("cr_filed", "cr_acknowledged", "cr_decided", "cr_resolved", "cr_escalated"):
+        assert wanted in names
+    assert names.count("cr_filed") == 2
+
+
+def test_cr_escalation_opens_a_real_hitl_card(tmp_path: Path) -> None:
+    from kainos.agenda.alerts import AlertEngine
+    from kainos.agenda.change_requests import escalate, file
+
+    store = AgendaStore()
+    _make_tree(tmp_path)
+    ingest_local(store, tmp_path)
+    engine = AlertEngine(store)
+    cr = file(store, "alpha", "gamma-notes", "add a citation lint to the notes")
+    card = escalate(store, cr, reason="ambiguous scope", by="dnerd", open_card=engine.open_card)
+    assert card is not None
+    card_row = store.hitl_get(card)
+    assert card_row is not None and card_row["card_class"] == "cr_escalation"
+    assert card_row["options"] == ["accepted", "rejected", "deferred"]
+    assert card_row["key"] == f"cr-{cr}"
+    # a different request has a different key -> its own card (not None)
+    cr3 = file(store, "alpha", "gamma-notes", "second request")
+    assert isinstance(escalate(store, cr3, reason="r", by="d", open_card=engine.open_card), int)
+    # owner decides through the alert engine -> the request is decided
+    engine.decide(card, "accepted", "owner")
+    assert store.get_change_request(cr)["state"] == "accepted"
+    assert store.get_change_request(cr)["decided_by"] == "owner"
+
+
+def test_cr_endpoints_over_http(tmp_path: Path) -> None:
+    import threading
+    import urllib.error
+    import urllib.request
+
+    from kainos.agenda.serve import serve
+
+    dbfile = str(tmp_path / "agenda.sqlite")
+    seed = AgendaStore(dbfile)
+    _make_tree(tmp_path)
+    ingest_local(seed, tmp_path)
+    seed.close()
+    port = _free_port()
+    httpd = serve(dbfile, port=port)
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
+
+    def post(path: str, body: dict) -> dict:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}{path}",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            return {"__status": e.code, **json.load(e)}
+
+    try:
+        # file -> ack -> decide(accepted) -> resolve, all over the wire
+        r = post("/api/cr", {"from_project": "alpha", "to_project": "omega",
+                             "subject": "share the style guide", "refs": ["omega-style-guide"]})
+        assert r["cr"]["state"] == "filed"
+        cr = r["cr"]["id"]
+        assert post(f"/api/cr/{cr}/ack", {"by": "mr-meeseeks"})["cr"]["state"] == "acknowledged"
+        assert post(f"/api/cr/{cr}/decide", {"decision": "accepted", "note": "ok", "by": "mr-meeseeks"})["cr"]["state"] == "accepted"
+        assert post(f"/api/cr/{cr}/resolve", {"ref": "omega@fff001", "by": "mr-meeseeks"})["cr"]["state"] == "resolved"
+
+        # an invalid transition is a named 409, never a crash
+        bad = post(f"/api/cr/{cr}/decide", {"decision": "rejected", "by": "x"})
+        assert bad["__status"] == 409 and "error" in bad
+
+        # escalation opens a real HITL card; the owner's card decision decides the CR
+        r = post("/api/cr", {"from_project": "alpha", "to_project": "omega", "subject": "new dep: webaxp"})
+        cr2 = r["cr"]["id"]
+        esc = post(f"/api/cr/{cr2}/escalate", {"reason": "not in my standing", "by": "mr-meeseeks"})
+        assert esc["cr"]["state"] == "escalated" and esc["cr"]["hitl_card_id"]
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/alerts") as r:
+            alerts = json.load(r)
+        mine = [c for c in alerts if c["card_class"] == "cr_escalation" and c["key"] == f"cr-{cr2}"]
+        assert len(mine) == 1
+        dec = post(f"/api/alerts/{mine[0]['id']}/decide", {"option": "rejected", "by": "owner"})
+        assert dec.get("ok")
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/cr/{cr2}") as r:
+            assert json.load(r)["state"] == "rejected"  # GET fetch returns the row
+
+        # the negotiation is on the ledger stream, like everything else
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/events?name=cr_decided") as r:
+            stream = json.load(r)
+        assert stream["count"] >= 2  # the accepted one + the owner-rejected one
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
