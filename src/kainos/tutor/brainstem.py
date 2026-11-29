@@ -15947,7 +15947,7 @@ class Brainstem:
 
         # phrasing (surface only — the IR above is the content, always grounded)
         if self._backend is not None and kind != "ambiguous":
-            raw = self._backend.complete(_phrase_prompt(pol.text))
+            raw = self._backend.complete(_phrase_prompt(pol.text), fmt=None)  # surface-only prose: the constrained-JSON decode corrupts short natural-language prompts on the local Ollama runner
             self._llm_events += 1
             raw = raw.strip()
             if raw:

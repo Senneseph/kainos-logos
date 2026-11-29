@@ -53,9 +53,16 @@ __all__ = ["Backend", "LLMKernel", "MockBackend", "OllamaBackend", "build_ast_pr
 
 @runtime_checkable
 class Backend(Protocol):
-    """One completion: messages -> assistant text. Deterministic at temperature 0."""
+    """One completion: messages -> assistant text. Deterministic at temperature 0.
 
-    def complete(self, messages: list[dict[str, str]]) -> str: ...
+    `fmt` selects the response discipline: `"json"` forces a JSON document
+    (the AST/parse and classify calls need it); `None` is unconstrained
+    prose. The Ollama runner's constrained-JSON decode has been observed to
+    corrupt short natural-language prompts (the model emits API-error
+    envelopes as JSON), so SURFACE-only calls (phrasing) must use `None`.
+    """
+
+    def complete(self, messages: list[dict[str, str]], fmt: str | None = "json") -> str: ...
 
 
 class MockBackend:
@@ -65,7 +72,7 @@ class MockBackend:
         self.replies = list(replies)
         self.calls: list[list[dict[str, str]]] = []
 
-    def complete(self, messages: list[dict[str, str]]) -> str:
+    def complete(self, messages: list[dict[str, str]], fmt: str | None = "json") -> str:
         i = len(self.calls)
         self.calls.append(messages)
         return self.replies[min(i, len(self.replies) - 1)]
@@ -101,17 +108,17 @@ class OllamaBackend:
         self.max_tokens = max_tokens
         self.temp = temp
 
-    def complete(self, messages: list[dict[str, str]]) -> str:
-        body = json.dumps(
-            {
-                "model": self.model,
-                "messages": messages,
-                "stream": False,
-                "think": False,  # thinking models: disable the scratchpad
-                "format": "json",  # JSON discipline for the AST document
-                "options": {"temperature": self.temp, "num_predict": self.max_tokens},
-            }
-        ).encode()
+    def complete(self, messages: list[dict[str, str]], fmt: str | None = "json") -> str:
+        body: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "stream": False,
+            "think": False,  # thinking models: disable the scratchpad
+            "options": {"temperature": self.temp, "num_predict": self.max_tokens},
+        }
+        if fmt is not None:
+            body["format"] = fmt  # JSON discipline for the AST document / classify
+        body = json.dumps(body).encode()
         req = urllib.request.Request(
             f"{self.base}/api/chat",
             data=body,
