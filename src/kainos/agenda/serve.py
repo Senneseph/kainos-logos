@@ -139,7 +139,7 @@ def _mirror_hitl(store: AgendaStore, client: KanboardClient) -> None:
             client.close_task(int(t["id"]))
 
 
-def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEngine, kanboard: KanboardClient | None):
+def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEngine, kanboard: KanboardClient | None, db_path: str = "data/agenda.sqlite"):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args: Any) -> None:  # quiet
             pass
@@ -213,6 +213,19 @@ def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEng
                 return
             if p == "/api/protocol":
                 self._json(200, PROTOCOL)
+                return
+            if p.startswith("/api/projects/") and p.endswith("/context"):
+                from urllib.parse import unquote as _unquote
+
+                pid = _unquote(p[len("/api/projects/"):-len("/context")])
+                if not pid:
+                    self._json(400, {"error": "bad project id"})
+                    return
+                from kainos.agenda.context import CodexError, render_context
+                try:
+                    self._json(200, render_context(store, db_path, pid))
+                except CodexError as e:
+                    self._json(404, {"error": str(e)})
                 return
             if p == "/api/cr":
                 qs = parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
@@ -402,7 +415,7 @@ def serve(
             time.sleep(1.0)
 
     threading.Thread(target=tick_loop, daemon=True).start()
-    handler = build_handler(store, alerts, activity, kb)
+    handler = build_handler(store, alerts, activity, kb, db_path)
     httpd = ThreadingHTTPServer(("0.0.0.0", port), handler)
     return httpd
 

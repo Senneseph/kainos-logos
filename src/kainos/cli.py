@@ -179,6 +179,37 @@ def _agenda(args) -> int:
                 detail = json.dumps(e.detail, sort_keys=True)
                 print(f"{e.id}\t{e.name}\t{e.project_id}\t{detail}")
             return 0
+        if args.command == "context":
+            from kainos.agenda.context import markdown_context, render_context
+            ctx = render_context(store, args.db, args.project, events_limit=args.events)
+            if args.markdown:
+                print(markdown_context(ctx))
+            else:
+                print(json.dumps(ctx, indent=2, sort_keys=True, default=str))
+            return 0
+        if args.command == "codex":
+            if args.codex_command != "add":
+                raise CliError("unknown codex command (only 'add' today)")
+            from kainos.agenda.context import CodexError, codex_add, make_assertion
+            if getattr(args, "file", None):
+                try:
+                    a_dict = json.loads(Path(args.file).read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError) as e:
+                    raise CliError(f"cannot read assertion file: {e}") from None
+            else:
+                for req, flag in (("aid", "--id"), ("subject", "--subject"),
+                                  ("relation", "--relation"), ("aobject", "--object"),
+                                  ("observer", "--observer")):
+                    if not getattr(args, req):
+                        raise CliError(f"codex add needs {flag} (or --file with full JSON)")
+                a_dict = make_assertion(args.aid, args.subject, args.relation, args.aobject,
+                                        args.observer, status=args.status, source_uri=args.asource)
+            try:
+                aid = codex_add(store, args.db, args.project, a_dict)
+            except (CodexError, KeyError, TypeError, ValueError) as e:
+                raise CliError(f"invalid assertion (kainos/codex/1): {e}") from None
+            print(f"codified {aid} on {args.project}")
+            return 0
         if args.command == "mirror":
             token = args.token or os.environ.get("KANBOARD_API_TOKEN", "")
             if not token:
@@ -501,6 +532,25 @@ def build_parser() -> argparse.ArgumentParser:
     ae.add_argument("--name", default=None)
     ae.add_argument("--limit", type=int, default=50)
     ae.add_argument("--db", default="data/agenda.sqlite")
+    ac = a.add_parser("context", help="the rehydration document for one project (the backbone)")
+    ac.add_argument("project")
+    ac.add_argument("--markdown", action="store_true", help="render the document projection")
+    ac.add_argument("--events", type=int, default=50, help="recent ledger rows to include")
+    ac.add_argument("--db", default="data/agenda.sqlite")
+    ax = a.add_parser("codex", help="codify facts into a project's context instance")
+    ax.add_argument("project", help="project id ('world' = the inherited style codex)")
+    xsub = ax.add_subparsers(dest="codex_command", required=True)
+    xa = xsub.add_parser("add", help="one assertion (flags, or --file with full kainos/codex/1 JSON)")
+    xa.add_argument("--file", help="assertion JSON file (wins over flags)")
+    xa.add_argument("--id", dest="aid", help="stable assertion id")
+    xa.add_argument("--subject")
+    xa.add_argument("--relation")
+    xa.add_argument("--object", dest="aobject")
+    xa.add_argument("--status", default="established",
+                    help="candidate|established|disputed|obsolete|hypothesis|ambiguous|contradicted|inapplicable")
+    xa.add_argument("--observer", help="who observed this (provenance is mandatory)")
+    xa.add_argument("--source", dest="asource", help="provenance source uri (file, URL, conversation ref)")
+    xa.add_argument("--db", default="data/agenda.sqlite")
     am = a.add_parser("mirror", help="sync the Kanboard mirror")
     ms = am.add_subparsers(dest="mirror_command", required=True)
     for cmd, helpt in (("push", "module -> Kanboard (idempotent deltas)"), ("pull", "Kanboard -> module (human edits)")):

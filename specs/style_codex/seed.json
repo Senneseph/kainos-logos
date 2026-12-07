@@ -1,0 +1,249 @@
+[
+  {
+    "id": "style-core-is-ts-or-rust",
+    "subject": {"id": "kainos-core", "kind": "concept", "labels": []},
+    "relation": {"id": "is_written_in", "kind": "concept", "labels": []},
+    "object": {"id": "typescript-or-rust-never-python", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "owner conversation 2026-11-29: 'for main kainos-logos stuff, it should all be TypeScript or Rust. Never Python. If we need a library from Python, we will port it.'"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-glue-is-perl-not-bash",
+    "subject": {"id": "glue-and-scripting", "kind": "concept", "labels": []},
+    "relation": {"id": "prefers", "kind": "concept", "labels": []},
+    "object": {"id": "perl-over-bash-shell-scripting", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "owner conversation 2026-11-29: 'we will use Perl for glue if TypeScript/Rust is too heavy for scripting. And we will prefer Perl to shell scripting like with bash.'"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-ts-to-rust-wasm-survey",
+    "subject": {"id": "typescript-to-rust-or-wasm-codegen", "kind": "concept", "labels": []},
+    "relation": {"id": "is", "kind": "concept", "labels": []},
+    "object": {"id": "a-survey-item-not-a-dependency", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "owner conversation 2026-11-29: tooling to write in TypeScript and produce Rust/Wasm output — 'the tooling isn't mature, but those are our cores'"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-tests-establish-correspondence",
+    "subject": {"id": "tests", "kind": "concept", "labels": []},
+    "relation": {"id": "establish", "kind": "concept", "labels": []},
+    "object": {"id": "code-doc-correspondence", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "owner conversation 2026-11-29 (backbone loop): docs are rendered from the codex; they guarantee intent, not implementation — that's why testing exists"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-docs-are-projections",
+    "subject": {"id": "project-docs", "kind": "concept", "labels": []},
+    "relation": {"id": "are_rendered_from", "kind": "concept", "labels": []},
+    "object": {"id": "project-codex", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "owner conversation 2026-11-29 (backbone loop): single source of truth is the codex; docs are its projection"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-codify-decisions",
+    "subject": {"id": "design-decision", "kind": "concept", "labels": []},
+    "relation": {"id": "is_codified_into", "kind": "concept", "labels": []},
+    "object": {"id": "project-codex", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "owner conversation 2026-11-29 (backbone loop): conversation proceeds normally; decisions are codified as assertions so context-loss never forces rediscovery"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-derive-implementation",
+    "subject": {"id": "implementation", "kind": "concept", "labels": []},
+    "relation": {"id": "is_derived_from", "kind": "concept", "labels": []},
+    "object": {"id": "project-codex", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "owner conversation 2026-11-29 (backbone loop): from the internal representation the implementation details are derived"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-inherit-world-codex",
+    "subject": {"id": "project-context", "kind": "concept", "labels": []},
+    "relation": {"id": "includes_inherited", "kind": "concept", "labels": []},
+    "object": {"id": "world-codex", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "owner conversation 2026-11-29: the development style is taught to kainos-logos ONCE (the world codex) and applies to all projects"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-invariants-tested",
+    "subject": {"id": "invariant", "kind": "concept", "labels": []},
+    "relation": {"id": "is", "kind": "concept", "labels": []},
+    "object": {"id": "tested-not-assumed", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "plan/01-principles.md (P11)"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-named-failures",
+    "subject": {"id": "failure", "kind": "concept", "labels": []},
+    "relation": {"id": "is", "kind": "concept", "labels": []},
+    "object": {"id": "named-never-silent", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "plan/01-principles.md (P11); MGMT errors module (mod-kl/MGMT/mgmt/errors.py)"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-named-gaps",
+    "subject": {"id": "gap", "kind": "concept", "labels": []},
+    "relation": {"id": "is", "kind": "concept", "labels": []},
+    "object": {"id": "named-never-fabricated", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "plan/01-principles.md (P11)"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-provenance-mandatory",
+    "subject": {"id": "assertion", "kind": "concept", "labels": []},
+    "relation": {"id": "requires", "kind": "concept", "labels": []},
+    "object": {"id": "provenance", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "plan/03-adr.md (ADR-0008: a bare edge is rejected — provenance is mandatory)"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-ledger-is-sot",
+    "subject": {"id": "event-ledger", "kind": "concept", "labels": []},
+    "relation": {"id": "is", "kind": "concept", "labels": []},
+    "object": {"id": "source-of-truth", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "plan/30-phases (agenda 02: the ledger is the single source of truth; boards/docs/views are projections)"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-measure-dont-argue",
+    "subject": {"id": "performance-or-capability-claim", "kind": "concept", "labels": []},
+    "relation": {"id": "is_settled_by", "kind": "concept", "labels": []},
+    "object": {"id": "benchmark", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "plan/01-principles.md (P8: measure, don't argue)"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-determinism-fingerprinted",
+    "subject": {"id": "determinism", "kind": "concept", "labels": []},
+    "relation": {"id": "is_verified_by", "kind": "concept", "labels": []},
+    "object": {"id": "fingerprint", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "plan/01-principles.md (P11); agenda day-plan fingerprints; codex generation counter"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-modules-declare-host-enforces",
+    "subject": {"id": "module", "kind": "concept", "labels": []},
+    "relation": {"id": "may_only", "kind": "concept", "labels": []},
+    "object": {"id": "declare-capability", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "plan/03-adr.md (ADR-0020: modules declare, host enforces)"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-broker-owns-provider",
+    "subject": {"id": "module", "kind": "concept", "labels": []},
+    "relation": {"id": "acquires_resources_via", "kind": "concept", "labels": []},
+    "object": {"id": "resource-broker", "kind": "concept", "labels": ["MGMT"]},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "mod-kl/MGMT/.kainos/agenda.json (constraints: no module holds provider endpoints or keys; the broker owns provider contact)"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-pinned-images",
+    "subject": {"id": "pipeline-run", "kind": "concept", "labels": []},
+    "relation": {"id": "runs_inside", "kind": "concept", "labels": []},
+    "object": {"id": "pinned-image", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "plan/03-adr.md (ADR-0010: pinned tooling images)"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  },
+  {
+    "id": "style-suspend-contract",
+    "subject": {"id": "paused-work", "kind": "concept", "labels": []},
+    "relation": {"id": "carries", "kind": "concept", "labels": []},
+    "object": {"id": "resume-contract-in-repo", "kind": "concept", "labels": []},
+    "polarity": true,
+    "context": {"domain": "development-style"},
+    "status": "established",
+    "provenance": {
+      "source": {"uri": "owner convention (legal-doom/ops/RESUME-VAST.md; MGMT/RESUME.md)"},
+      "observer": "owner", "derived": false, "verified": true, "evidence": []
+    }
+  }
+]

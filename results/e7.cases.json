@@ -1,0 +1,19 @@
+{
+  "config": {
+    "commit": "unknown",
+    "dataset_hash": null,
+    "metric": "passed narrative checks (of 12)",
+    "seed": 0,
+    "threshold": "== 12"
+  },
+  "evidence": [
+    "results/e7.cases.evidence.json"
+  ],
+  "hypothesis": "the case-workflow layer (legal-doom's planned L5) is a first-class module: matters with provenance-tiered evidence whose tier is enforced at the boundary (T3 may inform, may not lead \u2014 a T3-only matter is refused with a named reason, never answered from T3), answers as a thin adapter over the single leddom.reason.consult home with span-locked leading citations, deadlines as first-class idempotent facts from the codex's SOL oracle, the owner's decision as a provenanced ledger fact, and a byte-identical twin run",
+  "metric": "passed narrative checks (of 12)",
+  "name": "e7.cases",
+  "passed": true,
+  "skipped": false,
+  "threshold": "== 12",
+  "value": 12.0
+}

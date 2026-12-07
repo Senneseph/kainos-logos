@@ -1,0 +1,65 @@
+{
+ "commit": "unknown",
+ "checks": [
+  {
+   "n": 1,
+   "ok": true,
+   "label": "codex pin: legal-doom @ 'ff281371ecd5'"
+  },
+  {
+   "n": 2,
+   "ok": true,
+   "label": "open_matter idempotent: same slug, same id, status open"
+  },
+  {
+   "n": 3,
+   "ok": true,
+   "label": "tier enforced: statute-span\u2192T1, model-note\u2192T3, mismatch refused"
+  },
+  {
+   "n": 4,
+   "ok": true,
+   "label": "answer: SOL deadline 2025-03-01, leading cites T.C.A. \u00a7 40-2-102"
+  },
+  {
+   "n": 5,
+   "ok": true,
+   "label": "T3-only matter, no codex citation: refused with a named reason; T3 is informing-only"
+  },
+  {
+   "n": 6,
+   "ok": true,
+   "label": "T3-only matter, codex-answerable: T1 citations lead, T3 informs (the codex's corpus is the lead, not the note)"
+  },
+  {
+   "n": 7,
+   "ok": true,
+   "label": "mixed matter: T1 leads, T3 informs (demoted, never leading)"
+  },
+  {
+   "n": 8,
+   "ok": true,
+   "label": "deadlines: SOL row recorded (due 2025-03-01, codex basis), second run adds nothing"
+  },
+  {
+   "n": 9,
+   "ok": true,
+   "label": "decision recorded as a fact; matter status 'decided'"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "label": "open_question: owner + due state, present in the report"
+  },
+  {
+   "n": 11,
+   "ok": true,
+   "label": "matter_report: full state + tier_check verdict; 2 matters"
+  },
+  {
+   "n": 12,
+   "ok": true,
+   "label": "twin run: two fresh lifecycles serialize byte-identically"
+  }
+ ]
+}
