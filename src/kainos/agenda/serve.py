@@ -139,7 +139,7 @@ def _mirror_hitl(store: AgendaStore, client: KanboardClient) -> None:
             client.close_task(int(t["id"]))
 
 
-def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEngine, kanboard: KanboardClient | None, db_path: str = "data/agenda.sqlite"):
+def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEngine, kanboard: KanboardClient | None, db_path: str = "data/agenda.sqlite", llm_factory: Any = None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args: Any) -> None:  # quiet
             pass
@@ -316,6 +316,49 @@ def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEng
 
         def do_POST(self) -> None:
             p = self.path.split("?", 1)[0]
+            if p == "/api/chat":
+                b = self._body()
+                msg = str(b.get("message", "")).strip()
+                if not msg:
+                    self._json(400, {"error": "message is required"})
+                    return
+                pid = str(b.get("project") or "kainos-logos")
+                from kainos.agenda.context import CodexError, markdown_context, render_context
+                try:
+                    ctx = render_context(store, db_path, pid)
+                except CodexError as e:
+                    self._json(404, {"error": str(e)})
+                    return
+                factory = llm_factory or _default_llm
+                try:
+                    backend = factory()
+                except ValueError as e:
+                    # named refusal, never silent: the LLM arm is unconfigured
+                    self._json(503, {"error": f"llm not configured: {e}"})
+                    return
+                system = (
+                    "You are Kainos, the kainos-logos instance running on the "
+                    "owner's machine. Your entire state is the context document "
+                    "below, rendered from the codex. Answer from it; when it "
+                    "does not contain the answer, say so plainly — named gaps, "
+                    "never invented facts.\n\n" + markdown_context(ctx)
+                )
+                messages: list[dict[str, str]] = [{"role": "system", "content": system}]
+                for m in (b.get("history") or [])[-20:]:
+                    if m.get("role") in ("user", "assistant") and m.get("content"):
+                        messages.append({"role": str(m["role"]), "content": str(m["content"])})
+                messages.append({"role": "user", "content": msg})
+                try:
+                    reply = backend.complete(messages, fmt=None)
+                except Exception as e:  # noqa: BLE001 - an LLM failure is a 502
+                    self._json(502, {"error": f"llm call failed: {e}"})
+                    return
+                self._json(200, {
+                    "reply": reply,
+                    "project": pid,
+                    "fingerprint": str(ctx["fingerprint"])[:12],
+                })
+                return
             if p == "/api/cr":
                 b = self._body()
                 try:
@@ -386,11 +429,20 @@ def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEng
     return Handler
 
 
+def _default_llm():
+    """The production LLM arm: the owner's Ollama, from the environment
+    (OLLAMA_ENDPOINT / OLLAMA_MODEL). Raises ValueError when unconfigured
+    — the route turns that into a named 503, never a silent failure."""
+    from kainos.lang.llm import OllamaBackend
+    return OllamaBackend()
+
+
 def serve(
     db_path: str,
     port: int = 8095,
     kanboard_base: str | None = None,
     kanboard_token: str | None = None,
+    llm_factory: Any = None,
 ) -> ThreadingHTTPServer:
     """Start the agenda service (blocking). Returns the server (the
     caller may serve_forever or, in tests, shut it down)."""
@@ -415,7 +467,7 @@ def serve(
             time.sleep(1.0)
 
     threading.Thread(target=tick_loop, daemon=True).start()
-    handler = build_handler(store, alerts, activity, kb, db_path)
+    handler = build_handler(store, alerts, activity, kb, db_path, llm_factory)
     httpd = ThreadingHTTPServer(("0.0.0.0", port), handler)
     return httpd
 

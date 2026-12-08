@@ -128,9 +128,73 @@ function renderDayPlan() {
   }
   return box;
 }
+function initChat() {
+  const root = document.getElementById("chat");
+  if (!root)
+    return;
+  const msgs = [];
+  root.appendChild(el("div", "chat-title", "chat — answers from this instance's codex"));
+  const feed = el("div", "chat-feed");
+  root.appendChild(feed);
+  const bar = el("div", "chat-bar");
+  const input = document.createElement("textarea");
+  input.placeholder = "ask the instance…";
+  const send = el("button", "", "send");
+  bar.appendChild(input);
+  bar.appendChild(send);
+  document.body.appendChild(bar);
+  function bubble(role, text) {
+    return el("div", `msg ${role}`, text);
+  }
+  async function ask() {
+    const text = input.value.trim();
+    if (!text || send.disabled)
+      return;
+    input.value = "";
+    send.disabled = true;
+    msgs.push({ role: "user", content: text });
+    feed.appendChild(bubble("user", text));
+    const pending = bubble("assistant", "…");
+    feed.appendChild(pending);
+    pending.style.opacity = ".6";
+    try {
+      const r = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, history: msgs.slice(0, -1).slice(-20) })
+      });
+      const body = await r.json();
+      pending.remove();
+      if (!r.ok || body.error) {
+        msgs.pop();
+        feed.appendChild(bubble("err", body.error ?? `http ${r.status}`));
+      } else {
+        const reply = body.reply ?? "";
+        msgs.push({ role: "assistant", content: reply });
+        feed.appendChild(bubble("assistant", reply));
+      }
+    } catch (e) {
+      pending.remove();
+      msgs.pop();
+      feed.appendChild(bubble("err", String(e)));
+    } finally {
+      send.disabled = false;
+      feed.lastElementChild?.scrollIntoView({ block: "end" });
+      input.focus();
+    }
+  }
+  send.addEventListener("click", () => void ask());
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey) {
+      ev.preventDefault();
+      ask();
+    }
+  });
+}
 document.addEventListener("DOMContentLoaded", () => {
   refresh();
   setInterval(() => void refresh(), REFRESH_MS);
+  initChat();
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js");
   }

@@ -16,7 +16,12 @@ docker compose up -d        # build once, then it's up
 
 Open **http://localhost:8095** — the PWA and the JSON API on one port
 (`/api/health`, `/api/projects`, `/api/protocol`, the events stream, the
-HITL alert loop, the day planner).
+HITL alert loop, the day planner), plus **chat**: the stand-alone
+conversational surface at the bottom of the page (and `POST /api/chat`).
+Chat answers come from the instance's own context — the codex render is
+the system prompt — through whatever LLM the parameters below point at.
+Named failures, never silent: unconfigured LLM is a 503, a dead LLM is
+a 502.
 
 ### Connect an LLM
 

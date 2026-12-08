@@ -187,9 +187,88 @@ function renderDayPlan(): HTMLElement {
   return box;
 }
 
+// ---------------------------------------------------------------- chat
+// The stand-alone conversational surface: POST /api/chat answers from
+// the instance's own context (the codex render), through the LLM the
+// compose file points at. Kept OUT of render() so the 30s refresh never
+// touches a message mid-typing.
+
+interface ChatMsg {
+  role: "user" | "assistant";
+  content: string;
+}
+
+function initChat(): void {
+  const root = document.getElementById("chat");
+  if (!root) return;
+  const msgs: ChatMsg[] = [];
+
+  root.appendChild(el("div", "chat-title", "chat — answers from this instance's codex"));
+  const feed = el("div", "chat-feed");
+  root.appendChild(feed);
+
+  const bar = el("div", "chat-bar");
+  const input = document.createElement("textarea");
+  input.placeholder = "ask the instance…";
+  const send = el("button", "", "send");
+  bar.appendChild(input);
+  bar.appendChild(send);
+  document.body.appendChild(bar);
+
+  function bubble(role: string, text: string): HTMLElement {
+    return el("div", `msg ${role}`, text);
+  }
+
+  async function ask(): Promise<void> {
+    const text = input.value.trim();
+    if (!text || send.disabled) return;
+    input.value = "";
+    send.disabled = true;
+    msgs.push({ role: "user", content: text });
+    feed.appendChild(bubble("user", text));
+    const pending = bubble("assistant", "…");
+    feed.appendChild(pending);
+    pending.style.opacity = ".6";
+    try {
+      const r = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, history: msgs.slice(0, -1).slice(-20) }),
+      });
+      const body = (await r.json()) as { reply?: string; error?: string };
+      pending.remove();
+      if (!r.ok || body.error) {
+        msgs.pop();
+        feed.appendChild(bubble("err", body.error ?? `http ${r.status}`));
+      } else {
+        const reply = body.reply ?? "";
+        msgs.push({ role: "assistant", content: reply });
+        feed.appendChild(bubble("assistant", reply));
+      }
+    } catch (e) {
+      pending.remove();
+      msgs.pop();
+      feed.appendChild(bubble("err", String(e)));
+    } finally {
+      send.disabled = false;
+      feed.lastElementChild?.scrollIntoView({ block: "end" });
+      input.focus();
+    }
+  }
+
+  send.addEventListener("click", () => void ask());
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey) {
+      ev.preventDefault();
+      void ask();
+    }
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   void refresh();
   setInterval(() => void refresh(), REFRESH_MS);
+  initChat();
   if ("serviceWorker" in navigator) {
     void navigator.serviceWorker.register("/sw.js");
   }
