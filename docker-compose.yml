@@ -2,12 +2,12 @@
 #
 #   docker compose up -d        → http://localhost:8095  (PWA + JSON API)
 #
-# LLM connection: the same shape Open WebUI / the Pi Agent use — an
-# OpenAI-compatible or native-Ollama endpoint plus a model name. Point
-# OLLAMA_ENDPOINT at your server (host-gateway default reaches an Ollama
-# running natively on the Docker host) and set OLLAMA_MODEL. Values pass
-# through from your local .env (never committed); defaults below work
-# with an Ollama on the host.
+# LLM connection: the container bundles NO model and NO LLM backend —
+# the LLM is always provided externally. Point LLM_BASE_URL at any
+# OpenAI-compatible server (vLLM today; host.docker.internal reaches one
+# running natively on the Docker host), set LLM_MODEL, and optionally
+# LLM_API_KEY. Values pass through from your local .env (never committed);
+# unconfigured is a named 503, never a silent failure.
 #
 # Instance data lives in ./data (bind mount): agenda.sqlite, the codex
 # DBs, everything the instance learns. It never enters the image.
@@ -23,9 +23,10 @@ services:
     ports:
       - "${KAINOS_PORT:-8095}:8095"
     environment:
-      # --- the LLM arm -------------------------------------------------
-      OLLAMA_ENDPOINT: ${OLLAMA_ENDPOINT:-http://host.docker.internal:11434/v1}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      # --- the LLM arm: any OpenAI-compatible server, externally provided --
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
       # --- optional Kanboard mirror (HITL cards; blank = off) -----------
       AGENDA_KANBOARD: ${AGENDA_KANBOARD:-}
       KANBOARD_API_TOKEN: ${KANBOARD_API_TOKEN:-}

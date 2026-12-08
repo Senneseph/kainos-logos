@@ -35,7 +35,7 @@ class _FakeBackend:
 
 class _UnconfiguredBackend:
     def __init__(self) -> None:
-        raise ValueError("OLLAMA_ENDPOINT not set (owner's .env)")
+        raise ValueError("LLM_BASE_URL not set")
 
 
 def _post(url: str, body: dict) -> tuple[int, dict]:
@@ -103,7 +103,7 @@ class ChatTests(unittest.TestCase):
 
     def test_chat_unconfigured_llm_is_named_503(self):
         def factory():
-            raise ValueError("OLLAMA_ENDPOINT not set (owner's .env)")
+            raise ValueError("LLM_BASE_URL not set")
         srv = self._serve_with(factory)
         url = f"http://127.0.0.1:{srv.server_address[1]}/api/chat"
         status, body = _post(url, {"message": "hi", "project": "proj-x"})

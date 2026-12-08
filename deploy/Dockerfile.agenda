@@ -14,7 +14,8 @@
 #
 # Runtime is stdlib-only (http.server, sqlite3, urllib) plus the package's
 # one runtime dependency (jsonschema). The LLM arm is configured by env
-# (OLLAMA_ENDPOINT / OLLAMA_MODEL) — see docker-compose.yml.
+# (LLM_BASE_URL / LLM_MODEL / LLM_API_KEY — any OpenAI-compatible server,
+# externally provided; the image bundles no model) — see docker-compose.yml.
 
 FROM python:3.12-slim@sha256:2c941e860699f878900b0edc2403613c234d4b32eda3cc9fa7036991a2a63c4a
 

@@ -48,7 +48,7 @@ from kainos.regex.ir import Node, from_ir
 if TYPE_CHECKING:
     from kainos.lang.kernel import LanguageKernel
 
-__all__ = ["Backend", "LLMKernel", "MockBackend", "OllamaBackend", "build_ast_prompt"]
+__all__ = ["Backend", "LLMKernel", "MockBackend", "OllamaBackend", "OpenAICompatBackend", "build_ast_prompt"]
 
 
 @runtime_checkable
@@ -82,6 +82,61 @@ def _env(name: str) -> str:
     """Env value with shell-style quoting stripped (.env lines are quoted)."""
 
     return os.environ.get(name, "").strip().strip('"').strip("'")
+
+
+class OpenAICompatBackend:
+    """The standard OpenAI chat-completions client — ANY externally
+    provided server that speaks it (vLLM, and anything else exposing
+    `/v1/chat/completions`). The LLM is never bundled: the container
+    takes a URL and a model name and talks to whatever answers there.
+
+    Env (owner's .env / compose): `LLM_BASE_URL` (e.g.
+    http://host.docker.internal:8000/v1), `LLM_MODEL`, optional
+    `LLM_API_KEY`. `fmt="json"` maps to the standard
+    `response_format: json_object`; prose passes `fmt=None`."""
+
+    def __init__(
+        self,
+        endpoint: str | None = None,
+        model: str | None = None,
+        api_key: str | None = None,
+        timeout: float = 600.0,
+        max_tokens: int = 2048,
+        temp: float = 0.0,
+    ) -> None:
+        ep = endpoint if endpoint is not None else _env("LLM_BASE_URL")
+        if not ep:
+            raise ValueError("LLM_BASE_URL not set (point it at any OpenAI-compatible server)")
+        self.base = ep.strip().strip('"').rstrip("/")
+        self.model = model if model is not None else _env("LLM_MODEL")
+        if not self.model:
+            raise ValueError("LLM_MODEL not set")
+        key = api_key if api_key is not None else _env("LLM_API_KEY")
+        self.api_key = key or None
+        self.timeout = timeout
+        self.max_tokens = max_tokens
+        self.temp = temp
+
+    def complete(self, messages: list[dict[str, str]], fmt: str | None = "json") -> str:
+        body: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "stream": False,
+            "max_tokens": self.max_tokens,
+            "temperature": self.temp,
+        }
+        if fmt == "json":
+            body["response_format"] = {"type": "json_object"}
+        req = urllib.request.Request(
+            f"{self.base}/chat/completions",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        if self.api_key:
+            req.add_header("Authorization", f"Bearer {self.api_key}")
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            data = json.load(resp)
+        return str(data["choices"][0]["message"]["content"])
 
 
 class OllamaBackend:

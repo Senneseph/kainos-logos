@@ -430,11 +430,13 @@ def build_handler(store: AgendaStore, alerts: AlertEngine, activity: ActivityEng
 
 
 def _default_llm():
-    """The production LLM arm: the owner's Ollama, from the environment
-    (OLLAMA_ENDPOINT / OLLAMA_MODEL). Raises ValueError when unconfigured
-    — the route turns that into a named 503, never a silent failure."""
-    from kainos.lang.llm import OllamaBackend
-    return OllamaBackend()
+    """The production LLM arm: ANY externally provided server speaking the
+    standard OpenAI chat-completions API (vLLM today), from the environment
+    (LLM_BASE_URL / LLM_MODEL / optional LLM_API_KEY). The LLM is never
+    bundled — the instance takes a URL. Raises ValueError when
+    unconfigured; the route turns that into a named 503, never silent."""
+    from kainos.lang.llm import OpenAICompatBackend
+    return OpenAICompatBackend()
 
 
 def serve(

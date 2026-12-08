@@ -25,19 +25,22 @@ a 502.
 
 ### Connect an LLM
 
-The compose file takes the same shape of parameters as Open WebUI or the
-Pi Agent: an endpoint and a model. Put them in a `.env` file next to the
-compose file (never committed):
+The container bundles **no model and no LLM backend** — the LLM is always
+provided externally. The compose file takes a URL and whatever the server
+needs to answer it (the same shape as Open WebUI or the Pi Agent). Put
+them in a `.env` file next to the compose file (never committed):
 
 ```sh
-OLLAMA_ENDPOINT="http://host.docker.internal:11434/v1"   # or any LAN IP
-OLLAMA_MODEL="your-model:tag"
+LLM_BASE_URL="http://host.docker.internal:8000/v1"   # any OpenAI-compatible server
+LLM_MODEL="Qwen/Qwen4-35B-A3B-FP8"                    # whatever that server serves
+LLM_API_KEY=""                                       # optional Bearer token
 ```
 
-- `host.docker.internal` reaches an Ollama running natively on the Docker
-  host and is immune to LAN IP / DHCP changes.
-- Any OpenAI-compatible or native-Ollama server works; a local Ollama on
-  the host is the zero-configuration default.
+- Any server speaking the standard OpenAI chat-completions API works —
+  vLLM today (`host.docker.internal` reaches a server running natively on
+  the Docker host and is immune to LAN IP / DHCP changes).
+- Unconfigured is a named 503; an unreachable server is a named 502 —
+  never a silent failure.
 
 Optional: `AGENDA_KANBOARD` + `KANBOARD_API_TOKEN` mirror HITL cards to a
 Kanboard board (blank = off). `KAINOS_PORT` changes the host port
