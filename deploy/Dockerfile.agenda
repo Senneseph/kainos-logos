@@ -1,0 +1,43 @@
+# Kainos-Logos — the agenda service as a turn-key product (one container,
+# one port): JSON API + PWA shell + alert tick loop + context codex.
+#
+#   docker compose up -d        (from the repo root; see docker-compose.yml)
+#   open  http://localhost:8095
+#
+# The image carries the CODE; instance data (agenda.sqlite, codex DBs)
+# lives in the ./data bind mount — the container IS the instance, the
+# data never enters the image or the repo.
+#
+# Base image: the same pinned python:3.12-slim digest as the developer
+# image (root Dockerfile) and the Kainos Table (deploy/Dockerfile) —
+# ADR-0010: the production image never touches :latest.
+#
+# Runtime is stdlib-only (http.server, sqlite3, urllib) plus the package's
+# one runtime dependency (jsonschema). The LLM arm is configured by env
+# (OLLAMA_ENDPOINT / OLLAMA_MODEL) — see docker-compose.yml.
+
+FROM python:3.12-slim@sha256:2c941e860699f878900b0edc2403613c234d4b32eda3cc9fa7036991a2a63c4a
+
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /work
+
+# package + code (editable install keeps the repo-relative data/ root)
+COPY pyproject.toml README.md ./
+COPY src ./src
+RUN pip install -e .
+
+# instance data (agenda.sqlite, codex/) is bind-mounted here at runtime
+RUN mkdir -p /work/data
+
+ENV AGENDA_PORT=8095
+EXPOSE 8095
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8095/api/health', timeout=4)" || exit 1
+
+# 0.0.0.0 so it is reachable off the host machine.
+CMD ["python", "-m", "kainos.agenda.serve", "--port", "8095", "--db", "/work/data/agenda.sqlite"]

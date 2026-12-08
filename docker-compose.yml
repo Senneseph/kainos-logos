@@ -1,0 +1,42 @@
+# Kainos-Logos — turn-key instance.
+#
+#   docker compose up -d        → http://localhost:8095  (PWA + JSON API)
+#
+# LLM connection: the same shape Open WebUI / the Pi Agent use — an
+# OpenAI-compatible or native-Ollama endpoint plus a model name. Point
+# OLLAMA_ENDPOINT at your server (host-gateway default reaches an Ollama
+# running natively on the Docker host) and set OLLAMA_MODEL. Values pass
+# through from your local .env (never committed); defaults below work
+# with an Ollama on the host.
+#
+# Instance data lives in ./data (bind mount): agenda.sqlite, the codex
+# DBs, everything the instance learns. It never enters the image.
+
+services:
+  kainos:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.agenda
+    image: kainos-logos:agenda
+    container_name: kainos-logos
+    restart: unless-stopped
+    ports:
+      - "${KAINOS_PORT:-8095}:8095"
+    environment:
+      # --- the LLM arm -------------------------------------------------
+      OLLAMA_ENDPOINT: ${OLLAMA_ENDPOINT:-http://host.docker.internal:11434/v1}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      # --- optional Kanboard mirror (HITL cards; blank = off) -----------
+      AGENDA_KANBOARD: ${AGENDA_KANBOARD:-}
+      KANBOARD_API_TOKEN: ${KANBOARD_API_TOKEN:-}
+    extra_hosts:
+      # immune to host LAN IP / DHCP changes (the Open WebUI fix, 2026-08-19)
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/work/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8095/api/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
